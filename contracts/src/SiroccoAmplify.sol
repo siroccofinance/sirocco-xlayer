@@ -114,6 +114,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         uint8 lev; // leverage code, 1 (1.5x) to 7 (4.5x); the circuit caps it per market
         uint256 minStockOut; // slippage bound on the stock bought
         uint256 deadline;
+        uint8 shield; // 0 leaves the Shield as it is, 1..4 turns it on with trigger 0..3, 255 turns it off
     }
 
     struct CloseParams {
@@ -285,6 +286,8 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
             st.users++;
         }
 
+        if (o.shield != 0) _setShield(msg.sender, o.market, o.shield == type(uint8).max ? o.shield : o.shield - 1);
+
         emit Opened(msg.sender, o.market, o.lev, o.usdcIn, o.stockIn, r.bought, r.borrowed, r.fee);
     }
 
@@ -408,10 +411,14 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     /// Turns the Shield on (trigger 0..3: from 84.4%, 87.5%, 90.6% or 93.8% of the LLTV) or off (255).
     function setShield(uint256 mi, uint8 trigger) external {
         _market(mi);
-        if (trigger == type(uint8).max) shieldOf[msg.sender][mi] = 0;
-        else if (trigger <= 3) shieldOf[msg.sender][mi] = trigger + 1;
+        _setShield(msg.sender, mi, trigger);
+    }
+
+    function _setShield(address user, uint256 mi, uint8 trigger) internal {
+        if (trigger == type(uint8).max) shieldOf[user][mi] = 0;
+        else if (trigger <= 3) shieldOf[user][mi] = trigger + 1;
         else revert ShieldOff();
-        emit ShieldSet(msg.sender, mi, trigger);
+        emit ShieldSet(user, mi, trigger);
     }
 
     /// Deleverages a Shield user's position that got too close to Morpho's liquidation. Anyone can
