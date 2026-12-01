@@ -13,28 +13,28 @@ export const ADDR = {
 // The order is the contracts' market index.
 export const MARKETS = [
   {
-    id: 'spyx', index: 0, ticker: 'SPYx', name: 'S&P 500', short: 'S&P', risk: 1, text: 'S&P', bg: '#1f3b73',
+    id: 'spyx', img: 'assets/tokens/spyx.png', index: 0, ticker: 'SPYx', name: 'S&P 500', short: 'S&P', risk: 1, text: 'S&P', bg: '#1f3b73',
     token: '0xE7E553Cd128F0011777323A0b44a7b96EA1CB540', feed: '0xFf1Ad069D1500970e5f0e5375b011C24EA819950',
     morphoId: '0xdfd1a7454eb7ae5dbbd4399f35e0207255ab479b3ceaf42cd6ec5cf2cbb8ddcc', lltv: 0.86, maxLev: 3,
     buyPath: ['USDC', 100, 'USDG', 500, 'SPYx'],
     about: 'SPYx is a tokenized share of the SPDR S&P 500 ETF, the 500 largest US companies. It is the calmest market on Sirocco, so Morpho lends more against it: Amplify goes up to 3x.',
   },
   {
-    id: 'qqqx', index: 1, ticker: 'QQQx', name: 'Nasdaq 100', short: 'QQQ', risk: 2, text: 'QQQ', bg: '#0b6e4f',
+    id: 'qqqx', img: 'assets/tokens/qqqx.png', index: 1, ticker: 'QQQx', name: 'Nasdaq 100', short: 'QQQ', risk: 2, text: 'QQQ', bg: '#0b6e4f',
     token: '0x4C1AE29c159838fC1b224636E28E086EB69101f7', feed: '0x70149e006a03dF3739B8C37E4d80145Dea4c09F6',
     morphoId: '0x0c852bb690ec939c27ca6771de584d47e97b47a4a988526a739821fc529da9c2', lltv: 0.86, maxLev: 3,
     buyPath: ['USDC', 500, 'QQQx'],
     about: 'QQQx is a tokenized share of the Invesco QQQ ETF, the 100 largest Nasdaq companies. Amplify goes up to 3x on it, borrowed from Morpho in your own name.',
   },
   {
-    id: 'nvdax', index: 2, ticker: 'NVDAx', name: 'NVIDIA', logo: 'nvidia', risk: 3,
+    id: 'nvdax', img: 'assets/tokens/nvdax.png', index: 2, ticker: 'NVDAx', name: 'NVIDIA', logo: 'nvidia', risk: 3,
     token: '0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5', feed: '0x761FE3B4C1043862bB0c53F5fAAe19F159F6b303',
     morphoId: '0x0c19a193032b01e2ecee6a0a35e9be9a905a78c52f24a56c6a2f64bd2e0b5601', lltv: 0.77, maxLev: 2.5,
     buyPath: ['USDC', 100, 'USDG', 500, 'NVDAx'],
     about: 'NVDAx is a tokenized share of NVIDIA Corporation, backed one to one by the underlying stock. With Amplify you hold up to 2.5 times your NVIDIA exposure from one deposit. The leverage is borrowed from Morpho, in your own name, and you can close at any time.',
   },
   {
-    id: 'googlx', index: 3, ticker: 'GOOGLx', name: 'Alphabet', risk: 2, text: 'G', bg: '#4285f4',
+    id: 'googlx', img: 'assets/tokens/googlx.png', index: 3, ticker: 'GOOGLx', name: 'Alphabet', risk: 2, text: 'G', bg: '#4285f4',
     token: '0xf8c5308F80E459bb53d9EbE689854d9cBb2Caa6f', feed: '0x64B67C4C176E78064E0470a062C83c17AE0FA779',
     morphoId: '0xeb1d5993406983798777f691ad975422e9ada82f85cc13a1c3d6584416933b5d', lltv: 0.77, maxLev: 2.5,
     buyPath: ['USDC', 100, 'USDG', 500, 'SPYx', 500, 'GOOGLx'],
