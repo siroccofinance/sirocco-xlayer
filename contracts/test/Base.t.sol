@@ -33,11 +33,11 @@ interface ISwapRouterSingle {
 /// Fork of X Layer mainnet with Sirocco deployed exactly as script/Deploy.s.sol does it.
 /// FORK_BLOCK pins the block (default: a Tuesday afternoon, stock market in session).
 abstract contract Base is Test, Stack {
-    uint256 internal constant NVDA = 0;
-    uint256 internal constant TSLA = 1;
-    uint256 internal constant SPY = 2;
-    uint256 internal constant QQQ = 3;
-    uint256 internal constant GOOGL = 4;
+    uint256 internal constant SPY = 0;
+    uint256 internal constant QQQ = 1;
+    uint256 internal constant NVDA = 2;
+    uint256 internal constant GOOGL = 3;
+    uint256 internal constant N = 4;
 
     // leverage codes
     uint8 internal constant X1_5 = 1;
@@ -82,7 +82,7 @@ abstract contract Base is Test, Stack {
             vm.startPrank(u);
             usdc.approve(address(amp), type(uint256).max);
             morpho.setAuthorization(address(amp), true);
-            for (uint256 m; m < 5; m++) {
+            for (uint256 m; m < N; m++) {
                 IERC20(oracle.stock(m)).approve(address(amp), type(uint256).max);
             }
             vm.stopPrank();
@@ -181,7 +181,6 @@ abstract contract Base is Test, Stack {
 
     function _directPool(uint256 m) internal pure returns (address) {
         if (m == NVDA) return XLayer.POOL_WNVDAX;
-        if (m == TSLA) return XLayer.POOL_WTSLAX;
         if (m == SPY) return XLayer.POOL_WSPYX;
         if (m == QQQ) return XLayer.POOL_WQQQX;
         revert("no direct pool");
