@@ -125,6 +125,7 @@ function drawWind() {
 const RANGES = { '1D': 86_400, '1W': 7 * 86_400, '1M': 30 * 86_400, All: 120 * 86_400 };
 const cache = new Map();
 let plotData = [];
+let refData = []; // the stock's own return, under a 2x / 3x curve
 let chartSeq = 0;
 
 async function loadHistory(m, range) {
@@ -154,12 +155,16 @@ async function drawChart() {
     $('#chartChg').textContent = 'Loading the price history from Chainlink…';
     return;
   }
-  const amp = state.mode === 'amp';
-  plotData = amp ? amplified(base, state.lev) : base;
+  // Price: the real price, from Chainlink. 2x / 3x: the return at that leverage, with the stock's own
+  // return (1x) dashed underneath.
+  const lev = state.mode === 'price' ? 0 : +state.mode;
+  const amp = lev > 0;
+  plotData = amp ? amplified(base, lev) : base;
+  refData = amp ? amplified(base, 1) : [];
   const box = svg.getBoundingClientRect();
   const W = Math.max(200, box.width), H = Math.max(160, box.height);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const vs = plotData.map((p) => p.v);
+  const vs = plotData.concat(refData).map((p) => p.v);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   if (amp) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   const pad = (hi - lo) * 0.12 || 1;
@@ -171,10 +176,16 @@ async function drawChart() {
   let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
   for (let i = 1; i < P.length; i++) d += ` L${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)}`;
   const col = '#c2552d';
+  let ref = '';
+  if (amp) {
+    ref = refData.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(' ');
+    ref = `<path d="${ref}" fill="none" stroke="rgba(90,60,40,.45)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
+  }
   const zero = amp ? `<line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="rgba(120,70,45,.28)" stroke-dasharray="3 5"/>` : '';
   svg.innerHTML = `<defs><linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
     ${zero}
     <path d="${d} L${W} ${H} L0 ${H} Z" fill="url(#fillg)"/>
+    ${ref}
     <path class="ln" d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <g id="hov" style="display:none"><line id="hl" y1="0" y2="${H}" stroke="rgba(43,33,26,.25)" stroke-dasharray="3 4"/><circle id="hc" r="5" fill="#fff" stroke="${col}" stroke-width="2"/></g>
     <circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="4" fill="${col}"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="9" fill="${col}" opacity=".15"/>`;
@@ -188,9 +199,9 @@ async function drawChart() {
   const rangeChg = (last / first - 1) * 100;
   const span = state.range === 'All' ? 'since launch' : 'last ' + state.range;
   if (amp) {
-    $('#chartLabel').textContent = `Return at ${state.lev}x, ${span} (before borrow costs)`;
+    $('#chartLabel').textContent = `Return at ${lev}x, ${span} (before borrow costs)`;
     $('#chartBig').textContent = fmtPct(plotData.at(-1).v);
-    $('#chartChg').textContent = `${m.ticker} ${fmtPct(rangeChg)} over the same period`;
+    $('#chartChg').textContent = `${m.ticker} itself ${fmtPct(rangeChg)} (dashed) · now ${fmtUsd(m.price || last)}`;
     $('#chartChg').className = 'chg ' + (rangeChg >= 0 ? 'up' : 'down');
   } else {
     $('#chartLabel').textContent = `${m.name} price · Chainlink on X Layer`;
@@ -215,7 +226,8 @@ function hookPlot() {
     document.getElementById('hl').setAttribute('x1', x); document.getElementById('hl').setAttribute('x2', x);
     document.getElementById('hc').setAttribute('cx', x); document.getElementById('hc').setAttribute('cy', y);
     const p = plotData[i];
-    $('#tipV').textContent = state.mode === 'amp' ? fmtPct(p.v) : fmtUsd(p.v);
+    $('#tipV').textContent = state.mode === 'price' ? fmtUsd(p.v)
+      : `${state.mode}x ${fmtPct(p.v)} · 1x ${fmtPct(refData[i]?.v ?? 0)} (${fmtUsd(cache.get(cur().id + state.range)?.pts[i]?.v ?? 0)})`;
     const dt = new Date(p.t);
     $('#tipD').textContent = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', ...(state.range === '1D' || state.range === '1W' ? { hour: 'numeric', minute: '2-digit' } : {}) });
     tip.hidden = false;
@@ -257,6 +269,7 @@ function fillBoxes(m) {
   $('#actText').textContent = `Pick your leverage and deposit USDC. The extra exposure is borrowed from Morpho, and you can close at any time.`;
 
   paintLevButtons(m);
+  paintModeButtons(m);
 
   fillDetails(m);
   $('#about').textContent = m.about;
@@ -273,6 +286,15 @@ function paintLevButtons(m) {
   const why = (l) => l > m.maxLev ? NO_3X : closed && l > 2 ? '2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not' : '';
   if (why(state.lev)) state.lev = 2;
   $('#levSeg').innerHTML = LEVERAGES.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${why(l) ? `disabled title="${esc(why(l))}"` : ''}>${l}x</button>`).join('');
+}
+
+/** Chart buttons: Price, then the leverages this market offers. */
+function paintModeButtons(m) {
+  if (state.mode !== 'price' && +state.mode > m.maxLev) state.mode = 'price';
+  for (const b of $('#modeSeg').children) {
+    b.hidden = b.dataset.v !== 'price' && +b.dataset.v > m.maxLev;
+    b.classList.toggle('is-on', b.dataset.v === state.mode);
+  }
 }
 
 function fillDetails(m) {
@@ -649,7 +671,11 @@ drawWind();
 hookPlot();
 seg('#modeSeg', 'mode', drawChart);
 seg('#rangeSeg', 'range', () => { plotData = []; drawChart(); });
-seg('#levSeg', 'lev', () => { updateLev(); if (state.mode === 'amp') drawChart(); });
+seg('#levSeg', 'lev', () => {
+  updateLev();
+  // the chart follows the leverage picked, when it already shows a leverage
+  if (state.mode !== 'price' && state.lev > 1 && String(state.lev) !== state.mode) { state.mode = String(state.lev); paintModeButtons(cur()); drawChart(); }
+});
 seg('#shieldSeg', 'shield', updateLev);
 $('#amount').addEventListener('input', (e) => { state.amount = Math.max(0, parseFloat(e.target.value) || 0); updateLev(); });
 $('#maxBtn').addEventListener('click', () => { if (state.user) { state.amount = Math.floor(state.user.usdc * 100) / 100; $('#amount').value = state.amount; updateLev(); } });
