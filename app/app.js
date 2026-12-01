@@ -3,7 +3,7 @@
 import { STOCK_LOGOS } from './stock-logos.js';
 import { initNavIcons } from './nav-icons.js';
 import { ICONS, EMPTY, ensureIconDefs } from './detail-icons.js';
-import { MARKETS as CONFIG, LEVERAGES, SHIELD_TRIGGERS, SHIELD_DEFAULT, FEE } from './config.js';
+import { MARKETS as CONFIG, LEVERAGES, NO_3X, SHIELD_TRIGGERS, SHIELD_DEFAULT, FEE } from './config.js';
 import * as chain from './chain.js';
 
 const MARKETS = CONFIG.map((m) => ({ ...m, price: 0, chg: 0 }));
@@ -46,7 +46,6 @@ function coin(m, size, { lev = '' } = {}) {
 // ---------- state ----------
 const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, shield: SHIELD_DEFAULT, live: {}, user: null, busy: false, decisions: [] };
 const cur = () => MARKETS.find((x) => x.id === state.id);
-const levOptions = (m) => LEVERAGES.filter((l) => l <= m.maxLev);
 
 // ---------- market column ----------
 const list = $('#markets');
@@ -265,13 +264,15 @@ function fillBoxes(m) {
   updateLev();
 }
 
-/** Leverage buttons for a market; above 2x they are off while the stock market is closed. */
+/**
+ * Leverage buttons: 1x (a plain buy), 2x, 3x. 3x is off where Morpho lends only 77%, and above 2x
+ * is off while the stock market is closed.
+ */
 function paintLevButtons(m) {
   const closed = state.live[m.id]?.feedStatus === 1;
-  const opts = levOptions(m);
-  const ok = (l) => !closed || l <= 2;
-  if (!opts.includes(state.lev) || !ok(state.lev)) state.lev = opts.includes(2) ? 2 : opts[0];
-  $('#levSeg').innerHTML = opts.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${ok(l) ? '' : 'disabled title="2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not"'}>${l}x</button>`).join('');
+  const why = (l) => l > m.maxLev ? NO_3X : closed && l > 2 ? '2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not' : '';
+  if (why(state.lev)) state.lev = 2;
+  $('#levSeg').innerHTML = LEVERAGES.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${why(l) ? `disabled title="${esc(why(l))}"` : ''}>${l}x</button>`).join('');
 }
 
 function fillDetails(m) {
@@ -301,9 +302,17 @@ function fillDetails(m) {
 function updateLev() {
   const m = cur();
   const s = simulate(m, state.amount || 0, state.lev);
-  $('#expV').textContent = fmtUsd(s.size, 0);
+  const plain = state.lev === 1;
+  $('#expV').textContent = fmtUsd(plain ? state.amount || 0 : s.size, 0);
   $('#expK').textContent = `Exposure on ${fmtUsd(state.amount || 0, 0)}`;
-  $('#lossV').textContent = m.price ? `−${(s.liqDrop * 100).toFixed(0)}%` : '…';
+  $('#lossV').textContent = plain ? 'Never' : m.price ? `−${(s.liqDrop * 100).toFixed(0)}%` : '…';
+  for (const b of $('#shieldSeg').children) b.disabled = plain;
+  $('#shieldSeg').title = plain ? 'Nothing is borrowed at 1x: there is nothing to protect' : '';
+  if (plain) {
+    $('#simLine').innerHTML = `A plain buy on Uniswap, straight to your wallet · <b>no borrow</b>, no liquidation, <b>no Sirocco fee</b> · pool fees only`;
+    paintCta();
+    return;
+  }
   const lines = [
     `Borrowed from Morpho <b>${fmtUsd(s.debt, 0)}</b>`,
     `LTV <b>${(s.ltv * 100).toFixed(1)}%</b> of ${(m.lltv * 100).toFixed(1)}%`,
@@ -315,8 +324,6 @@ function updateLev() {
       : `No Shield: Morpho liquidates at <b>${fmtUsd(s.liqPrice)}</b> (−${(s.liqDrop * 100).toFixed(0)}%) with a ~7% penalty`);
   }
   $('#simLine').innerHTML = lines.join(' · ');
-  const amp = document.querySelector('#modeSeg [data-v="amp"]');
-  amp.textContent = `At ${state.lev}x`;
   paintCta();
 }
 
@@ -325,6 +332,12 @@ function paintCta() {
   const b = $('#actCta');
   if (state.busy) return;
   if (!chain.wallet.account) { b.textContent = 'Connect Wallet'; b.disabled = false; return; }
+  if (state.lev === 1) {
+    const amt = state.amount || 0;
+    b.disabled = !(amt > 0) || (state.user && amt > state.user.usdc);
+    b.textContent = !(amt > 0) ? 'Enter an amount' : b.disabled ? 'Not enough USDC' : `Buy ${m.ticker} at 1x`;
+    return;
+  }
   if (!chain.deployment) { b.textContent = 'Opening soon on X Layer'; b.disabled = true; return; }
   const live = state.live[m.id];
   const s = simulate(m, state.amount || 0, state.lev);
@@ -342,7 +355,9 @@ function paintPositions() {
   const box = $('#positions');
   const u = state.user;
   const rows = u ? MARKETS.filter((m) => u.positions[m.id]?.collateral > 0) : [];
-  $('#empty').hidden = rows.length > 0;
+  // 1x holdings: the stock sitting in the wallet (bought at 1x, or received by closing to the stock)
+  const held = u ? MARKETS.filter((m) => (u.positions[m.id]?.stock || 0) * m.price >= 0.01) : [];
+  $('#empty').hidden = rows.length + held.length > 0;
   $('#emptyText').textContent = chain.wallet.account
     ? (chain.deployment ? 'Pick a market, a leverage and an amount to open your first one.' : 'Sirocco opens on X Layer soon.')
     : 'Connect your wallet to see and manage your positions.';
@@ -377,6 +392,19 @@ function paintPositions() {
         <span>Borrow rate <b>${(state.live[m.id]?.apy ?? 0).toFixed(2)}%</b></span>
       </div>
     </div>`;
+  }).join('') + held.map((m) => {
+    const p = u.positions[m.id];
+    return `<div class="glass pos" data-id="${m.id}" data-kind="wallet">
+      <div class="pos__mkt"><span class="pos__coin"></span><div><b>${m.ticker}</b><span>${p.stock.toFixed(4)} ${m.ticker}</span></div></div>
+      <div><b>1x</b><span>in your wallet</span></div>
+      <div><b>${fmtUsd(p.stock * m.price)}</b><span>no debt</span></div>
+      <div><b>${fmtPct(m.chg)}</b><span>today</span></div>
+      <div class="pos__health"><i style="--w:0%;--c:var(--up)"></i><span>No liquidation</span></div>
+      <div class="pos__act">
+        <button class="btn btn--dark pos__btn" data-act="sell50">Sell 50%</button>
+        <button class="btn btn--warm pos__btn" data-act="sell">Sell</button>
+      </div>
+    </div>`;
   }).join('');
   for (const el of box.querySelectorAll('.pos')) {
     const m = MARKETS.find((x) => x.id === el.dataset.id);
@@ -391,7 +419,11 @@ async function onPositionAction(e) {
   const p = state.user.positions[m.id];
   try {
     state.busy = true;
-    if (t.dataset.act === 'shield') {
+    if (t.dataset.act === 'sell' || t.dataset.act === 'sell50') {
+      const bps = t.dataset.act === 'sell50' ? 5000 : 10000;
+      const h = await chain.sell(m, bps, (s) => toast(s + '…', true));
+      done(`${bps === 10000 ? 'All your' : 'Half of your'} ${m.ticker} sold on Uniswap. The USDC is in your wallet.`, h);
+    } else if (t.dataset.act === 'shield') {
       const v = Number(t.value);
       toast(v === 255 ? 'Turning the Shield off…' : 'Setting the Shield…', true);
       const h = await chain.setShield(m, v);
@@ -469,6 +501,11 @@ async function onCta() {
   const b = $('#actCta');
   try {
     state.busy = true; b.disabled = true;
+    if (state.lev === 1) {
+      const h = await chain.buy(m, state.amount, (s) => { b.textContent = s + '…'; });
+      done(`${m.ticker} bought at 1x on Uniswap. It is in your wallet.`, h);
+      return;
+    }
     const shield = state.shield >= 0 ? state.shield + 1 : 255;
     const h = await chain.open(m, state.amount, state.lev, shield, (s) => { b.textContent = s + '…'; });
     state.decisions = chain.lastDecisions();

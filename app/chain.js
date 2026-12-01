@@ -70,6 +70,10 @@ const FEED = parseAbi([
   'function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)',
   'function getRoundData(uint80 id) view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)',
 ]);
+const ROUTER = parseAbi([
+  'struct ExactInputParams { bytes path; address recipient; uint256 amountIn; uint256 amountOutMinimum; }',
+  'function exactInput(ExactInputParams params) payable returns (uint256 amountOut)',
+]);
 const QUOTER = parseAbi([
   'function quoteExactInput(bytes path, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] initializedTicksCrossedList, uint256 gasEstimate)',
 ]);
@@ -414,6 +418,44 @@ export async function open(m, usdcAmount, lev, shield = 0, step = () => {}) {
   let v = parseInt(sig.slice(130, 132), 16); if (v < 27) v += 27;
   step('Open');
   return send({ address: deployment.amplify, abi: AMPLIFY, functionName: 'authorizeAndOpen', args: [auth, { v, r, s }, o] });
+}
+
+/** Approves `spender` for `token` if the allowance is short. */
+async function approveIfNeeded(token, spender, amount, step, label) {
+  const a = await pub.readContract({ address: token, abi: ERC20, functionName: 'allowance', args: [wallet.account, spender] });
+  if (a >= amount) return;
+  step(label);
+  await send({ address: token, abi: ERC20, functionName: 'approve', args: [spender, maxUint256] });
+}
+
+/** 1x: buys the stock on Uniswap with USDC, straight into the wallet. No borrow, no Sirocco fee. */
+export async function buy(m, usdcAmount, step = () => {}) {
+  const amount = parseUnits(String(usdcAmount), 6);
+  const bal = await pub.readContract({ address: ADDR.usdc, abi: ERC20, functionName: 'balanceOf', args: [wallet.account] });
+  if (bal < amount) throw new Error('Not enough USDC in your wallet.');
+  await approveIfNeeded(ADDR.usdc, ADDR.router, amount, step, 'Approve USDC');
+  step('Quote');
+  const q = await quoteBuy(m, amount);
+  step('Buy');
+  return send({ address: ADDR.router, abi: ROUTER, functionName: 'exactInput', args: [{
+    path: path(m), recipient: wallet.account, amountIn: amount,
+    amountOutMinimum: q * BigInt(Math.round((1 - SLIPPAGE) * 1e6)) / 1_000_000n,
+  }] });
+}
+
+/** 1x: sells `bps` of the stock held in the wallet for USDC on Uniswap. */
+export async function sell(m, bps, step = () => {}) {
+  const bal = await pub.readContract({ address: m.token, abi: ERC20, functionName: 'balanceOf', args: [wallet.account] });
+  const amount = bal * BigInt(bps) / 10_000n;
+  if (amount === 0n) throw new Error(`No ${m.ticker} in your wallet.`);
+  await approveIfNeeded(m.token, ADDR.router, amount, step, `Approve ${m.ticker}`);
+  step('Quote');
+  const q = await quoteSell(m, amount);
+  step('Sell');
+  return send({ address: ADDR.router, abi: ROUTER, functionName: 'exactInput', args: [{
+    path: path(m, true), recipient: wallet.account, amountIn: amount,
+    amountOutMinimum: q * BigInt(Math.round((1 - SLIPPAGE) * 1e6)) / 1_000_000n,
+  }] });
 }
 
 /** Closes `bps` of the position, to USDC or to the stock. */
