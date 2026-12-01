@@ -91,6 +91,7 @@ svg { display: block; }
 .sq--net { padding: 0; }
 .sq--net span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #14110f; }
 .sq--net svg { width: 15px; height: 15px; }
+.sq--net svg.xl-mark { width: 16px; height: 13px; margin-left: 1px; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
