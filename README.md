@@ -3,8 +3,9 @@
 Leverage on tokenized stocks, borrowed from **Morpho** and guarded by **TapeOut** circuits, on X Layer
 mainnet. This is Sirocco's entry to the X Layer TapeOut Accelerate hackathon.
 
-Pick the S&P 500, the Nasdaq 100, NVIDIA or Alphabet, choose 1.5x to 3x and deposit USDC.
-One transaction later you hold up to three times the stock, in your own Morpho position.
+Pick the S&P 500, the Nasdaq 100, NVIDIA or Alphabet, choose 1x, 2x or 3x and deposit USDC.
+At 1x the app simply buys the stock on Uniswap, into your wallet. At 2x or 3x, one transaction
+later you hold two or three times the stock, in your own Morpho position.
 
 ## On X Layer mainnet
 
@@ -43,12 +44,15 @@ Deployed at block 77,385,412. The netlists on chain match `circuits/build/*.json
   sells just enough stock to bring it back to 84% of the threshold. The keeper earns a 0.5% tip,
   against the ~7% penalty of a Morpho liquidation. The Shield circuit decides whether and how deep.
 
-| Market | Morpho LLTV | Max leverage | Route |
+| Market | Morpho LLTV | Leverage in the app | Route |
 |---|---|---|---|
-| NVIDIA (wNVDAx) | 77% | 2.5x | USDC → USDG → wNVDAx |
-| S&P 500 (wSPYx) | 86% | 3x | USDC → USDG → wSPYx |
-| Nasdaq 100 (wQQQx) | 86% | 3x | USDC → wQQQx |
-| Alphabet (wGOOGLx) | 77% | 2.5x | USDC → USDG → wSPYx → wGOOGLx |
+| NVIDIA (wNVDAx) | 77% | 1x, 2x | USDC → USDG → wNVDAx |
+| S&P 500 (wSPYx) | 86% | 1x, 2x, 3x | USDC → USDG → wSPYx |
+| Nasdaq 100 (wQQQx) | 86% | 1x, 2x, 3x | USDC → wQQQx |
+| Alphabet (wGOOGLx) | 77% | 1x, 2x | USDC → USDG → wSPYx → wGOOGLx |
+
+3x is off on the 77% markets: the position would start at ~87% of Morpho's threshold, 13% from
+liquidation, and the policy circuit refuses opens above 81.25%.
 
 ## TapeOut: three circuits that decide
 
