@@ -39,6 +39,8 @@ const ORACLE = parseAbi([
 ]);
 const GUARD = parseAbi([
   'function isTripped(uint256 market) view returns (bool)',
+  'function beacon() view returns (address)',
+  'function pinnedImplementation() view returns (address)',
   'function preview(uint256 market) view returns (bool tripped, uint8 state, uint8 f)',
   'error ProcessorUpgraded(address implementation)',
 ]);
@@ -109,6 +111,18 @@ const wad = (v) => Number(formatUnits(v, 18));
 // ---------- markets ----------
 /** Live facts for every market: price, change, borrowable USDC, borrow APY, status, stats. */
 export async function readMarkets() {
+  // the guard fails closed if TapeOut's processor is upgraded: opens and the Shield stop, closes work
+  let pinned = true;
+  if (deployment) {
+    try {
+      const [beacon, want] = await Promise.all([
+        pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'beacon' }),
+        pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'pinnedImplementation' }),
+      ]);
+      const impl = await pub.readContract({ address: beacon, abi: parseAbi(['function implementation() view returns (address)']), functionName: 'implementation' });
+      pinned = impl.toLowerCase() === want.toLowerCase();
+    } catch { /* keep the optimistic default */ }
+  }
   const out = await Promise.all(MARKETS.map(async (m) => {
     const [latest, mk, mp] = await Promise.all([
       pub.readContract({ address: m.feed, abi: FEED, functionName: 'latestRoundData' }),
@@ -135,7 +149,7 @@ export async function readMarkets() {
       ]);
     }
     return {
-      id: m.id, price, chg, updatedAt, liquidity, apy, tripped, feedStatus,
+      id: m.id, price, chg, updatedAt, liquidity, apy, tripped, feedStatus, pinned,
       supplied: usd6(mk.totalSupplyAssets), borrowed: usd6(mk.totalBorrowAssets),
       stats: stats && { volume: usd6(stats[0]), opens: Number(stats[1]), closes: Number(stats[2]), shields: Number(stats[3]), users: Number(stats[4]) },
     };
