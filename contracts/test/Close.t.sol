@@ -79,6 +79,15 @@ contract CloseTest is Base {
         assertEq(coll, 0, "exits never ask a circuit");
     }
 
+    function test_full_close_works_even_if_the_oracle_reverts() public {
+        _open(alice, SPY, 1_000e6, X2);
+        vm.mockCallRevert(_params(SPY).oracle, abi.encodeWithSignature("price()"), "oracle down");
+        _close(alice, SPY, 10_000, false);
+        vm.clearMockedCalls();
+        (uint256 coll,,,,) = _position(alice, SPY);
+        assertEq(coll, 0, "a user can always leave");
+    }
+
     function test_close_bad_fraction_and_empty() public {
         vm.startPrank(alice);
         vm.expectRevert(abi.encodeWithSelector(SiroccoAmplify.BadFraction.selector, uint256(0)));

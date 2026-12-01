@@ -122,6 +122,14 @@ contract GuardTest is Base {
         assertFalse(tripped);
     }
 
+    function test_an_unreadable_pool_trips_the_breaker_without_breaking_the_beat() public {
+        vm.mockCallRevert(address(oracle), abi.encodeWithSelector(oracle.poolDeviationBps.selector, SPY), "bad tick");
+        (bool tripped,, uint8 f) = guard.preview(SPY);
+        assertTrue(f & 2 != 0, "counted as far");
+        assertTrue(tripped);
+        assertTrue(guard.poke(SPY));
+    }
+
     function test_breaker_trips_on_a_dry_market() public {
         // a GOOGL market with $10 left to lend
         vm.mockCall(

@@ -30,14 +30,16 @@ import {SiroccoOracle} from "./SiroccoOracle.sol";
 contract SiroccoAmplify is IMorphoFlashLoanCallback {
     using SafeTransfer for IERC20;
 
-    /// Fee on the size of the position opened or closed: 0.10%.
+    /// Fee: 0.10% of the position's size on open, 0.10% of what the user receives on close.
     uint256 public constant FEE_BPS = 10;
     /// What a keeper earns for a Shield deleverage, on the debt it repays: 0.5%.
     uint256 public constant TIP_BPS = 50;
-    /// Most stock a Shield deleverage may take out, over the debt it repays at the oracle price:
-    /// +10%. It sells only what buys the debt and the tip back (exact output) and returns the rest
-    /// as collateral; the Shield circuit then judges the price the sale got.
-    uint256 public constant SHIELD_MAX_SELL_BPS = 1_000;
+    /// Most stock a Shield deleverage may sell, over what the debt and the tip are worth at Morpho's
+    /// oracle price: +1.5%, or +3.5% when liquidation is near. A keeper who pushes the pool further
+    /// (a sandwich) cannot fill the sale at all, and the Shield circuit then judges the price got
+    /// (1% band, 3% near liquidation).
+    uint256 public constant SHIELD_SLACK_BPS = 150;
+    uint256 public constant SHIELD_EMERGENCY_SLACK_BPS = 350;
     /// Leverage codes: leverage = 1 + code / 2.
     uint8 public constant MAX_LEV_CODE = 7;
     /// Shield targets in 32nds of the LLTV, by depth (circuits/src/rules.ts SHIELD_TARGETS).
@@ -360,7 +362,11 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         if (net > 0) outT.safeTransfer(msg.sender, net);
         r.out = net;
 
-        uint256 price = IMorphoOracle(m.params.oracle).price();
+        // bookkeeping only: a failing oracle must never stop a user from leaving
+        uint256 price;
+        try IMorphoOracle(m.params.oracle).price() returns (uint256 p) {
+            price = p;
+        } catch {}
         uint256 netUsd = c.toStock ? net * price / ORACLE_SCALE : net;
         netDeposit[msg.sender][c.market] -= int256(netUsd);
         Stats storage st = stats[c.market];
@@ -427,8 +433,12 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         if (debt <= aim) revert ShieldNoProgress();
         uint256 repay = (debt - aim) * WAD / (WAD - target);
         if (repay > debt) repay = debt;
+        // judged against Morpho's own oracle: it is the price that liquidates. (A 30-minute average
+        // would lag a fast drop and block the Shield exactly when it is needed.)
         uint256 price = IMorphoOracle(m.params.oracle).price();
-        uint256 sell = _divUp(repay * (10_000 + SHIELD_MAX_SELL_BPS) * ORACLE_SCALE, 10_000 * price);
+        uint256 need = repay + repay * TIP_BPS / 10_000;
+        uint256 slack = depth == 0 ? SHIELD_SLACK_BPS : SHIELD_EMERGENCY_SLACK_BPS;
+        uint256 sell = _divUp(need * (10_000 + slack) * ORACLE_SCALE, 10_000 * price);
         (,, uint128 coll) = morpho.position(m.id, user);
         if (sell > coll) sell = coll;
 
@@ -436,7 +446,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         r = _protectRes;
         delete _protectRes;
 
-        // the Shield circuit judges the sale actually made (price against the oracle)
+        // the Shield circuit judges the sale actually made, against the oracle
         uint256 fair = r.sold * price / ORACLE_SCALE;
         uint256 dev = r.received >= fair ? 0 : _divUp((fair - r.received) * 200, fair);
         (allow,) = guard.checkShield(mi, user, ratio, s - 1, dev > 7 ? 7 : uint8(dev), true);
