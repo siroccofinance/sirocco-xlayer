@@ -1,0 +1,13 @@
+# fly deploy --config keeper/fly.toml (from the repository root)
+app = "sirocco-keeper"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[restart]]
+  policy = "always"

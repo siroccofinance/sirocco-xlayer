@@ -1,0 +1,5 @@
+*
+!app/vendor/viem.js
+!scripts/keeper.mjs
+!scripts/vendor
+!deployments/xlayer.json
