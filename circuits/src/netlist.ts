@@ -104,12 +104,17 @@ export class Netlist {
 }
 
 export class Circuit {
-  constructor(
-    readonly name: string,
-    readonly nIn: number,
-    readonly nOut: number,
-    readonly elements: Element[],
-  ) {}
+  readonly name: string;
+  readonly nIn: number;
+  readonly nOut: number;
+  readonly elements: Element[];
+
+  constructor(name: string, nIn: number, nOut: number, elements: Element[]) {
+    this.name = name;
+    this.nIn = nIn;
+    this.nOut = nOut;
+    this.elements = elements;
+  }
 
   get gates(): number {
     return this.elements.length;
