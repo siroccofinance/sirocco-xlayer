@@ -8,9 +8,9 @@ import * as chain from './chain.js';
 
 const MARKETS = CONFIG.map((m) => ({ ...m, price: 0, chg: 0 }));
 const SOON = [
-  { ticker: 'TSLAx', logo: 'tesla' },
-  { ticker: 'AAPLx', logo: 'apple' },
-  { ticker: 'CRCLx', text: 'C', bg: '#2a6df4' },
+  { ticker: 'TSLAx', img: 'assets/tokens/tslax.png' },
+  { ticker: 'AAPLx', img: 'assets/tokens/aaplx.png' },
+  { ticker: 'CRCLx', img: 'assets/tokens/crclx.png' },
 ];
 
 const $ = (s) => document.querySelector(s);
@@ -28,8 +28,12 @@ function coin(m, size, { lev = '' } = {}) {
   el.className = 'coin';
   el.style.width = el.style.height = size + 'px';
   const L = m.logo && STOCK_LOGOS[m.logo];
-  el.style.setProperty('--c', L ? BRAND[m.logo] : m.bg);
-  if (L) {
+  el.style.setProperty('--c', L ? BRAND[m.logo] : m.bg || 'transparent');
+  if (m.img) {
+    // the xStocks' own token logos (as listed on CoinGecko)
+    el.classList.add('coin--img');
+    el.innerHTML = `<img src="${m.img}" alt="" width="${size}" height="${size}" decoding="async">`;
+  } else if (L) {
     const k = Math.round(MARK_SCALE[m.logo] * 100);
     el.innerHTML = `<svg class="logo-svg" style="width:${k}%;height:${k}%" viewBox="${L.viewBox.join(' ')}"><path fill="#fff" d="${L.path}"/></svg>`;
   } else {
