@@ -25,11 +25,9 @@ contract OpenTest is Base {
     }
 
     function test_open_every_market_at_its_cap() public {
-        uint8[5] memory caps = [X2_5, X2_5, X3, X3, X2_5];
-        uint256[5] memory size = [uint256(1_000e6), 100e6, 1_000e6, 1_000e6, 1_000e6];
-        for (uint256 m; m < 5; m++) {
-            if (oracle.liquidity(m) < size[m] * 2) continue; // a market with too little USDC to lend
-            _open(alice, m, size[m], caps[m]);
+        uint8[4] memory caps = [X3, X3, X2_5, X2_5];
+        for (uint256 m; m < N; m++) {
+            _open(alice, m, 1_000e6, caps[m]);
             (,,,, uint256 ofLltv) = _position(alice, m);
             assertLt(ofLltv, 0.8125e18, "under 13/16 of the LLTV");
         }
@@ -83,8 +81,8 @@ contract OpenTest is Base {
         amp.open(_openParams(NVDA, 1_000e6, 0, 0));
         vm.expectRevert(abi.encodeWithSelector(SiroccoAmplify.BadLeverage.selector, uint8(8)));
         amp.open(_openParams(NVDA, 1_000e6, 0, 8));
-        vm.expectRevert(abi.encodeWithSelector(SiroccoAmplify.BadMarket.selector, uint256(5)));
-        amp.open(_openParams(5, 1_000e6, 0, X2));
+        vm.expectRevert(abi.encodeWithSelector(SiroccoAmplify.BadMarket.selector, uint256(4)));
+        amp.open(_openParams(4, 1_000e6, 0, X2));
         vm.expectRevert(SiroccoAmplify.NothingToDo.selector);
         amp.open(_openParams(NVDA, 0, 0, X2));
         SiroccoAmplify.OpenParams memory o = _openParams(NVDA, 1_000e6, 0, X2);

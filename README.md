@@ -3,7 +3,7 @@
 Leverage on tokenized stocks, borrowed from **Morpho** and guarded by **TapeOut** circuits, on X Layer
 mainnet. This is Sirocco's entry to the X Layer TapeOut Accelerate hackathon.
 
-Pick NVIDIA, Tesla, the S&P 500, the Nasdaq 100 or Alphabet, choose 1.5x to 3x and deposit USDC.
+Pick the S&P 500, the Nasdaq 100, NVIDIA or Alphabet, choose 1.5x to 3x and deposit USDC.
 One transaction later you hold up to three times the stock, in your own Morpho position.
 
 ## How it works
@@ -32,7 +32,6 @@ One transaction later you hold up to three times the stock, in your own Morpho p
 | Market | Morpho LLTV | Max leverage | Route |
 |---|---|---|---|
 | NVIDIA (wNVDAx) | 77% | 2.5x | USDC → USDG → wNVDAx |
-| Tesla (wTSLAx) | 77% | 2.5x | USDC → wTSLAx |
 | S&P 500 (wSPYx) | 86% | 3x | USDC → USDG → wSPYx |
 | Nasdaq 100 (wQQQx) | 86% | 3x | USDC → wQQQx |
 | Alphabet (wGOOGLx) | 77% | 2.5x | USDC → USDG → wSPYx → wGOOGLx |

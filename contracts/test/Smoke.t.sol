@@ -4,9 +4,9 @@ pragma solidity 0.8.28;
 import {Base} from "./Base.t.sol";
 
 contract SmokeTest is Base {
-    function test_deploys_five_markets() public view {
-        assertEq(amp.count(), 5);
-        assertEq(oracle.count(), 5);
+    function test_deploys_four_markets() public view {
+        assertEq(amp.count(), 4);
+        assertEq(oracle.count(), 4);
         assertEq(guard.amplify(), address(amp));
     }
 }
