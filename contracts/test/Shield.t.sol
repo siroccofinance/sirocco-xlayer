@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {SiroccoAmplify} from "../src/SiroccoAmplify.sol";
+import {Base} from "./Base.t.sol";
+
+contract ShieldTest is Base {
+    function setUp() public override {
+        super.setUp();
+        _open(alice, NVDA, 2_000e6, X2_5); // 60% LTV on a 77% market: ~78% of the LLTV
+        vm.prank(alice);
+        amp.setShield(NVDA, 1); // from 87.5% of the LLTV
+    }
+
+    function _protect() internal returns (SiroccoAmplify.ProtectResult memory) {
+        vm.prank(keeper);
+        return amp.protect(alice, NVDA);
+    }
+
+    function test_does_nothing_while_the_position_is_safe() public {
+        vm.prank(keeper);
+        vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
+        amp.protect(alice, NVDA);
+    }
+
+    function test_deleverages_back_to_75_percent_of_the_lltv() public {
+        _crash(NVDA, -1_200); // NVIDIA -12%: ~88.6% of the LLTV
+        (,,,, uint256 before) = _position(alice, NVDA);
+        assertGe(before, 0.875e18);
+        SiroccoAmplify.ProtectResult memory r = _protect();
+        (,,,, uint256 afterR) = _position(alice, NVDA);
+        assertLt(afterR, 0.76e18, "back to ~75% of the LLTV");
+        assertGt(afterR, 0.70e18, "but not more than needed");
+        assertGt(usdc.balanceOf(keeper), 0, "keeper tipped");
+        assertApproxEqRel(r.tip, r.repaid * 50 / 10_000, 0.05e18);
+        assertEq(usdc.balanceOf(address(amp)), 0);
+    }
+
+    function test_cuts_deeper_near_liquidation() public {
+        _crash(NVDA, -1_800); // ~95% of the LLTV
+        (,,,, uint256 before) = _position(alice, NVDA);
+        assertGe(before, 0.9375e18, "emergency band");
+        _protect();
+        (,,,, uint256 afterR) = _position(alice, NVDA);
+        assertLt(afterR, 0.70e18);
+    }
+
+    function test_cheaper_than_a_morpho_liquidation() public {
+        _crash(NVDA, -1_200);
+        (uint256 coll0, uint256 debt0, uint256 value0,,) = _position(alice, NVDA);
+        _protect();
+        (uint256 coll1, uint256 debt1, uint256 value1,,) = _position(alice, NVDA);
+        uint256 equity0 = value0 - debt0;
+        uint256 equity1 = value1 - debt1;
+        uint256 lost = equity0 - equity1;
+        uint256 repaid = debt0 - debt1;
+        // Morpho's liquidation incentive at 77% LLTV is ~7.4% of the debt repaid
+        assertLt(lost * 10_000 / repaid, 300, "under 3% of the debt repaid");
+        assertLt(coll1, coll0);
+    }
+
+    function test_only_when_turned_on() public {
+        _moveOracle(NVDA, -1_200);
+        vm.prank(alice);
+        amp.setShield(NVDA, type(uint8).max);
+        vm.prank(keeper);
+        vm.expectRevert(SiroccoAmplify.ShieldOff.selector);
+        amp.protect(alice, NVDA);
+    }
+
+    function test_respects_the_users_trigger() public {
+        vm.prank(alice);
+        amp.setShield(NVDA, 3); // from 93.8%
+        _moveOracle(NVDA, -1_200); // ~88.6%
+        vm.prank(keeper);
+        vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
+        amp.protect(alice, NVDA);
+    }
+
+    function test_never_with_the_sequencer_down() public {
+        _moveOracle(NVDA, -1_400);
+        _sequencerDown();
+        vm.prank(keeper);
+        vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
+        amp.protect(alice, NVDA);
+    }
+
+    function test_refuses_to_sell_into_a_pool_far_below_the_oracle() public {
+        _moveOracle(NVDA, -1_200); // in the trigger band at Morpho's price
+        _movePool(NVDA, -1_700); // but the pool is ~5% under it: a sale would give the stock away
+        vm.prank(keeper);
+        vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
+        amp.protect(alice, NVDA);
+    }
+
+    function test_accepts_a_worse_pool_when_liquidation_is_near() public {
+        _moveOracle(NVDA, -1_800); // ~95% of the LLTV
+        _movePool(NVDA, -2_000); // pool ~2.4% under the oracle: within the emergency band
+        _protect();
+        (,,,, uint256 r) = _position(alice, NVDA);
+        assertLt(r, 0.75e18);
+    }
+
+    function test_bad_trigger() public {
+        vm.prank(alice);
+        vm.expectRevert(SiroccoAmplify.ShieldOff.selector);
+        amp.setShield(NVDA, 4);
+    }
+}
