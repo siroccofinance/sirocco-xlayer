@@ -8,6 +8,8 @@ One transaction later you hold up to three times the stock, in your own Morpho p
 
 ## On X Layer mainnet
 
+**App: https://sirocco-xlayer.vercel.app**
+
 | Contract | Address |
 |---|---|
 | SiroccoAmplify | [`0xa6e64266bF078434b13CcDc94b6c24000654A9C6`](https://www.oklink.com/xlayer/address/0xa6e64266bF078434b13CcDc94b6c24000654A9C6) |
