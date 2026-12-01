@@ -3,7 +3,7 @@
 import { STOCK_LOGOS } from './stock-logos.js';
 import { initNavIcons } from './nav-icons.js';
 import { ICONS, EMPTY, ensureIconDefs } from './detail-icons.js';
-import { MARKETS as CONFIG, LEVERAGES, SHIELD_TRIGGERS, SHIELD_DEFAULT, FEE } from './config.js';
+import { MARKETS as CONFIG, LEVERAGES, NO_3X, SHIELD_TRIGGERS, SHIELD_DEFAULT, FEE } from './config.js';
 import * as chain from './chain.js';
 
 const MARKETS = CONFIG.map((m) => ({ ...m, price: 0, chg: 0 }));
@@ -46,7 +46,6 @@ function coin(m, size, { lev = '' } = {}) {
 // ---------- state ----------
 const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, shield: SHIELD_DEFAULT, live: {}, user: null, busy: false, decisions: [] };
 const cur = () => MARKETS.find((x) => x.id === state.id);
-const levOptions = (m) => LEVERAGES.filter((l) => l <= m.maxLev);
 
 // ---------- market column ----------
 const list = $('#markets');
@@ -126,6 +125,7 @@ function drawWind() {
 const RANGES = { '1D': 86_400, '1W': 7 * 86_400, '1M': 30 * 86_400, All: 120 * 86_400 };
 const cache = new Map();
 let plotData = [];
+let refData = []; // the stock's own return, under a 2x / 3x curve
 let chartSeq = 0;
 
 async function loadHistory(m, range) {
@@ -155,12 +155,16 @@ async function drawChart() {
     $('#chartChg').textContent = 'Loading the price history from Chainlink…';
     return;
   }
-  const amp = state.mode === 'amp';
-  plotData = amp ? amplified(base, state.lev) : base;
+  // Price: the real price, from Chainlink. 2x / 3x: the return at that leverage, with the stock's own
+  // return (1x) dashed underneath.
+  const lev = state.mode === 'price' ? 0 : +state.mode;
+  const amp = lev > 0;
+  plotData = amp ? amplified(base, lev) : base;
+  refData = amp ? amplified(base, 1) : [];
   const box = svg.getBoundingClientRect();
   const W = Math.max(200, box.width), H = Math.max(160, box.height);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const vs = plotData.map((p) => p.v);
+  const vs = plotData.concat(refData).map((p) => p.v);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   if (amp) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   const pad = (hi - lo) * 0.12 || 1;
@@ -172,10 +176,16 @@ async function drawChart() {
   let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
   for (let i = 1; i < P.length; i++) d += ` L${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)}`;
   const col = '#c2552d';
+  let ref = '';
+  if (amp) {
+    ref = refData.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(' ');
+    ref = `<path d="${ref}" fill="none" stroke="rgba(90,60,40,.45)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
+  }
   const zero = amp ? `<line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="rgba(120,70,45,.28)" stroke-dasharray="3 5"/>` : '';
   svg.innerHTML = `<defs><linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
     ${zero}
     <path d="${d} L${W} ${H} L0 ${H} Z" fill="url(#fillg)"/>
+    ${ref}
     <path class="ln" d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <g id="hov" style="display:none"><line id="hl" y1="0" y2="${H}" stroke="rgba(43,33,26,.25)" stroke-dasharray="3 4"/><circle id="hc" r="5" fill="#fff" stroke="${col}" stroke-width="2"/></g>
     <circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="4" fill="${col}"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="9" fill="${col}" opacity=".15"/>`;
@@ -189,9 +199,9 @@ async function drawChart() {
   const rangeChg = (last / first - 1) * 100;
   const span = state.range === 'All' ? 'since launch' : 'last ' + state.range;
   if (amp) {
-    $('#chartLabel').textContent = `Return at ${state.lev}x, ${span} (before borrow costs)`;
+    $('#chartLabel').textContent = `Return at ${lev}x, ${span} (before borrow costs)`;
     $('#chartBig').textContent = fmtPct(plotData.at(-1).v);
-    $('#chartChg').textContent = `${m.ticker} ${fmtPct(rangeChg)} over the same period`;
+    $('#chartChg').textContent = `${m.ticker} itself ${fmtPct(rangeChg)} (dashed) · now ${fmtUsd(m.price || last)}`;
     $('#chartChg').className = 'chg ' + (rangeChg >= 0 ? 'up' : 'down');
   } else {
     $('#chartLabel').textContent = `${m.name} price · Chainlink on X Layer`;
@@ -216,7 +226,8 @@ function hookPlot() {
     document.getElementById('hl').setAttribute('x1', x); document.getElementById('hl').setAttribute('x2', x);
     document.getElementById('hc').setAttribute('cx', x); document.getElementById('hc').setAttribute('cy', y);
     const p = plotData[i];
-    $('#tipV').textContent = state.mode === 'amp' ? fmtPct(p.v) : fmtUsd(p.v);
+    $('#tipV').textContent = state.mode === 'price' ? fmtUsd(p.v)
+      : `${state.mode}x ${fmtPct(p.v)} · 1x ${fmtPct(refData[i]?.v ?? 0)} (${fmtUsd(cache.get(cur().id + state.range)?.pts[i]?.v ?? 0)})`;
     const dt = new Date(p.t);
     $('#tipD').textContent = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', ...(state.range === '1D' || state.range === '1W' ? { hour: 'numeric', minute: '2-digit' } : {}) });
     tip.hidden = false;
@@ -258,6 +269,7 @@ function fillBoxes(m) {
   $('#actText').textContent = `Pick your leverage and deposit USDC. The extra exposure is borrowed from Morpho, and you can close at any time.`;
 
   paintLevButtons(m);
+  paintModeButtons(m);
 
   fillDetails(m);
   $('#about').textContent = m.about;
@@ -265,13 +277,24 @@ function fillBoxes(m) {
   updateLev();
 }
 
-/** Leverage buttons for a market; above 2x they are off while the stock market is closed. */
+/**
+ * Leverage buttons: 1x (a plain buy), 2x, 3x. 3x is off where Morpho lends only 77%, and above 2x
+ * is off while the stock market is closed.
+ */
 function paintLevButtons(m) {
   const closed = state.live[m.id]?.feedStatus === 1;
-  const opts = levOptions(m);
-  const ok = (l) => !closed || l <= 2;
-  if (!opts.includes(state.lev) || !ok(state.lev)) state.lev = opts.includes(2) ? 2 : opts[0];
-  $('#levSeg').innerHTML = opts.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${ok(l) ? '' : 'disabled title="2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not"'}>${l}x</button>`).join('');
+  const why = (l) => l > m.maxLev ? NO_3X : closed && l > 2 ? '2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not' : '';
+  if (why(state.lev)) state.lev = 2;
+  $('#levSeg').innerHTML = LEVERAGES.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${why(l) ? `disabled title="${esc(why(l))}"` : ''}>${l}x</button>`).join('');
+}
+
+/** Chart buttons: Price, then the leverages this market offers. */
+function paintModeButtons(m) {
+  if (state.mode !== 'price' && +state.mode > m.maxLev) state.mode = 'price';
+  for (const b of $('#modeSeg').children) {
+    b.hidden = b.dataset.v !== 'price' && +b.dataset.v > m.maxLev;
+    b.classList.toggle('is-on', b.dataset.v === state.mode);
+  }
 }
 
 function fillDetails(m) {
@@ -301,9 +324,17 @@ function fillDetails(m) {
 function updateLev() {
   const m = cur();
   const s = simulate(m, state.amount || 0, state.lev);
-  $('#expV').textContent = fmtUsd(s.size, 0);
+  const plain = state.lev === 1;
+  $('#expV').textContent = fmtUsd(plain ? state.amount || 0 : s.size, 0);
   $('#expK').textContent = `Exposure on ${fmtUsd(state.amount || 0, 0)}`;
-  $('#lossV').textContent = m.price ? `−${(s.liqDrop * 100).toFixed(0)}%` : '…';
+  $('#lossV').textContent = plain ? 'Never' : m.price ? `−${(s.liqDrop * 100).toFixed(0)}%` : '…';
+  for (const b of $('#shieldSeg').children) b.disabled = plain;
+  $('#shieldSeg').title = plain ? 'Nothing is borrowed at 1x: there is nothing to protect' : '';
+  if (plain) {
+    $('#simLine').innerHTML = `A plain buy on Uniswap, straight to your wallet · <b>no borrow</b>, no liquidation, <b>no Sirocco fee</b> · pool fees only`;
+    paintCta();
+    return;
+  }
   const lines = [
     `Borrowed from Morpho <b>${fmtUsd(s.debt, 0)}</b>`,
     `LTV <b>${(s.ltv * 100).toFixed(1)}%</b> of ${(m.lltv * 100).toFixed(1)}%`,
@@ -315,8 +346,6 @@ function updateLev() {
       : `No Shield: Morpho liquidates at <b>${fmtUsd(s.liqPrice)}</b> (−${(s.liqDrop * 100).toFixed(0)}%) with a ~7% penalty`);
   }
   $('#simLine').innerHTML = lines.join(' · ');
-  const amp = document.querySelector('#modeSeg [data-v="amp"]');
-  amp.textContent = `At ${state.lev}x`;
   paintCta();
 }
 
@@ -325,6 +354,12 @@ function paintCta() {
   const b = $('#actCta');
   if (state.busy) return;
   if (!chain.wallet.account) { b.textContent = 'Connect Wallet'; b.disabled = false; return; }
+  if (state.lev === 1) {
+    const amt = state.amount || 0;
+    b.disabled = !(amt > 0) || (state.user && amt > state.user.usdc);
+    b.textContent = !(amt > 0) ? 'Enter an amount' : b.disabled ? 'Not enough USDC' : `Buy ${m.ticker} at 1x`;
+    return;
+  }
   if (!chain.deployment) { b.textContent = 'Opening soon on X Layer'; b.disabled = true; return; }
   const live = state.live[m.id];
   const s = simulate(m, state.amount || 0, state.lev);
@@ -342,7 +377,9 @@ function paintPositions() {
   const box = $('#positions');
   const u = state.user;
   const rows = u ? MARKETS.filter((m) => u.positions[m.id]?.collateral > 0) : [];
-  $('#empty').hidden = rows.length > 0;
+  // 1x holdings: the stock sitting in the wallet (bought at 1x, or received by closing to the stock)
+  const held = u ? MARKETS.filter((m) => (u.positions[m.id]?.stock || 0) * m.price >= 0.01) : [];
+  $('#empty').hidden = rows.length + held.length > 0;
   $('#emptyText').textContent = chain.wallet.account
     ? (chain.deployment ? 'Pick a market, a leverage and an amount to open your first one.' : 'Sirocco opens on X Layer soon.')
     : 'Connect your wallet to see and manage your positions.';
@@ -377,6 +414,19 @@ function paintPositions() {
         <span>Borrow rate <b>${(state.live[m.id]?.apy ?? 0).toFixed(2)}%</b></span>
       </div>
     </div>`;
+  }).join('') + held.map((m) => {
+    const p = u.positions[m.id];
+    return `<div class="glass pos" data-id="${m.id}" data-kind="wallet">
+      <div class="pos__mkt"><span class="pos__coin"></span><div><b>${m.ticker}</b><span>${p.stock.toFixed(4)} ${m.ticker}</span></div></div>
+      <div><b>1x</b><span>in your wallet</span></div>
+      <div><b>${fmtUsd(p.stock * m.price)}</b><span>no debt</span></div>
+      <div><b>${fmtPct(m.chg)}</b><span>today</span></div>
+      <div class="pos__health"><i style="--w:0%;--c:var(--up)"></i><span>No liquidation</span></div>
+      <div class="pos__act">
+        <button class="btn btn--dark pos__btn" data-act="sell50">Sell 50%</button>
+        <button class="btn btn--warm pos__btn" data-act="sell">Sell</button>
+      </div>
+    </div>`;
   }).join('');
   for (const el of box.querySelectorAll('.pos')) {
     const m = MARKETS.find((x) => x.id === el.dataset.id);
@@ -391,7 +441,11 @@ async function onPositionAction(e) {
   const p = state.user.positions[m.id];
   try {
     state.busy = true;
-    if (t.dataset.act === 'shield') {
+    if (t.dataset.act === 'sell' || t.dataset.act === 'sell50') {
+      const bps = t.dataset.act === 'sell50' ? 5000 : 10000;
+      const h = await chain.sell(m, bps, (s) => toast(s + '…', true));
+      done(`${bps === 10000 ? 'All your' : 'Half of your'} ${m.ticker} sold on Uniswap. The USDC is in your wallet.`, h);
+    } else if (t.dataset.act === 'shield') {
       const v = Number(t.value);
       toast(v === 255 ? 'Turning the Shield off…' : 'Setting the Shield…', true);
       const h = await chain.setShield(m, v);
@@ -469,6 +523,11 @@ async function onCta() {
   const b = $('#actCta');
   try {
     state.busy = true; b.disabled = true;
+    if (state.lev === 1) {
+      const h = await chain.buy(m, state.amount, (s) => { b.textContent = s + '…'; });
+      done(`${m.ticker} bought at 1x on Uniswap. It is in your wallet.`, h);
+      return;
+    }
     const shield = state.shield >= 0 ? state.shield + 1 : 255;
     const h = await chain.open(m, state.amount, state.lev, shield, (s) => { b.textContent = s + '…'; });
     state.decisions = chain.lastDecisions();
@@ -612,7 +671,11 @@ drawWind();
 hookPlot();
 seg('#modeSeg', 'mode', drawChart);
 seg('#rangeSeg', 'range', () => { plotData = []; drawChart(); });
-seg('#levSeg', 'lev', () => { updateLev(); if (state.mode === 'amp') drawChart(); });
+seg('#levSeg', 'lev', () => {
+  updateLev();
+  // the chart follows the leverage picked, when it already shows a leverage
+  if (state.mode !== 'price' && state.lev > 1 && String(state.lev) !== state.mode) { state.mode = String(state.lev); paintModeButtons(cur()); drawChart(); }
+});
 seg('#shieldSeg', 'shield', updateLev);
 $('#amount').addEventListener('input', (e) => { state.amount = Math.max(0, parseFloat(e.target.value) || 0); updateLev(); });
 $('#maxBtn').addEventListener('click', () => { if (state.user) { state.amount = Math.floor(state.user.usdc * 100) / 100; $('#amount').value = state.amount; updateLev(); } });
