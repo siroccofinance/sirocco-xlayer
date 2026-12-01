@@ -1,24 +1,100 @@
-# Sirocco app (Amplify page)
+# Sirocco Amplify on X Layer
 
-Static front prototype of the Sirocco app: the Amplify page with the market column, the hero box, the price chart, the leverage simulator, details, about and positions. All numbers are demo data.
+Leverage on tokenized stocks, borrowed from **Morpho** and guarded by **TapeOut** circuits, on X Layer
+mainnet. This is Sirocco's entry to the X Layer TapeOut Accelerate hackathon.
 
-## Run
+Pick NVIDIA, Tesla, the S&P 500, the Nasdaq 100 or Alphabet, choose 1.5x to 3x and deposit USDC.
+One transaction later you hold up to three times the stock, in your own Morpho position.
 
-ES modules need an http server:
+## How it works
 
 ```
-python3 -m http.server 5190
+ you: 100 USDC, 2x NVIDIA
+   │
+   ▼  SiroccoAmplify.open  (one transaction)
+   1. flash-borrow 100 USDC from Morpho (free, repaid below)
+   2. buy 200 USDC of wNVDAx on Uniswap (USDC → USDG → wNVDAx)
+   3. supply the wNVDAx to Morpho as YOUR collateral
+   4. borrow 100 USDC from Morpho in YOUR name → repays the flash loan
+   5. ask the TapeOut leverage-policy circuit about the result → revert if it refuses
 ```
 
-Then open http://localhost:5190. Markets are routed by hash (`#nvdax`, `#tslax`, `#aaplx`, `#amdx`, `#spyx`).
+- **No Sirocco reserve, no custody.** Morpho lends the leverage. Each position is a normal Morpho
+  position owned by your wallet, and Morpho's own app shows it too. Sirocco only acts on
+  `msg.sender`'s position, after you authorize it on Morpho once (a signature folded into your
+  first open).
+- **Closing** reverses the steps: flash USDC, repay, withdraw, sell, and you receive USDC or the
+  stock itself. Exits never ask a circuit, so you can always leave.
+- **Sirocco Shield** (optional): when a position nears Morpho's liquidation threshold, a keeper
+  sells just enough stock to bring it back to 75% of the threshold. The keeper earns a 0.5% tip,
+  against the ~7% penalty of a Morpho liquidation. The Shield circuit decides whether and how deep.
 
-## Files
+| Market | Morpho LLTV | Max leverage | Route |
+|---|---|---|---|
+| NVIDIA (wNVDAx) | 77% | 2.5x | USDC → USDG → wNVDAx |
+| Tesla (wTSLAx) | 77% | 2.5x | USDC → wTSLAx |
+| S&P 500 (wSPYx) | 86% | 3x | USDC → USDG → wSPYx |
+| Nasdaq 100 (wQQQx) | 86% | 3x | USDC → wQQQx |
+| Alphabet (wGOOGLx) | 77% | 2.5x | USDC → USDG → wSPYx → wGOOGLx |
 
-- `index.html`, `styles.css`, `app.js`: page, styles, data and interactions (market switch, chart, simulator, menu)
-- `nav-icons.js`: nav icons that morph into the Sirocco mark on hover
-- `detail-icons.js`: icons of the Details rows and the positions empty state
-- `stock-logos.js`: stock logos used in the coins
-- `assets/`: background, Sirocco marks, nav icons, mark geometry
-- `lab/`: design boards used to draw the icons
+## TapeOut: three circuits that decide
 
-Wallet connection is not wired yet: Connect Wallet shows a toast.
+Each rule is written once in `circuits/src/rules.ts`, compiled into NAND/LATCH gates
+(`circuits/src/compile.ts` builds a decision diagram of multiplexers), taped out on Sirocco's own
+TapeOut processor and called inside the user's transaction. `SiroccoGuard` pins the processor's
+implementation and each netlist hash, and fails closed if either changes.
+
+| Circuit | Kind | Gates | Decides |
+|---|---|---|---|
+| `sirocco-leverage-policy` | combinational, 17 in / 4 out | 227 | Every open: the leverage cap per LLTV, distance to liquidation after the trade, price paid against Chainlink (stricter as leverage grows), 2x max while the stock market is closed, feeds, sequencer, breaker. Returns a reason when it refuses. |
+| `sirocco-shield` | combinational, 12 in / 3 out | 72 | Every keeper deleverage: the user's trigger, whether the pool's price is fair (1%, or 3% when liquidation is near), how deep to cut. |
+| `sirocco-market-breaker` | stateful, 4 latches | 81 | One state per market. Trips on a stale feed in session, a pool 3% from Chainlink (30-minute average), the sequencer down, or a dry Morpho market. Resets after 8 healthy beats 15 minutes apart, never by an admin. |
+
+The tests check each circuit against its rule on every possible input (131,072 for the policy).
+The contract tests also replay vectors on the circuits taped out on the real TapeOut factory.
+
+## Repository
+
+- `circuits/`: netlist builder, rule compiler, the three circuits, exhaustive tests (`node --test test/*.test.ts`).
+- `contracts/`: `SiroccoAmplify`, `SiroccoGuard`, `SiroccoOracle`, and 50 Foundry tests on a fork
+  of X Layer mainnet (`forge test`). `script/Deploy.s.sol` deploys everything, including the
+  processor and the circuits.
+- `app/`: the Amplify front. It is static (no build), with a vendored viem bundle, and reads
+  Chainlink, Morpho and Sirocco live.
+- `scripts/keeper.mjs`: beats the breakers and runs the Shield. Anyone can run one.
+- `deployments/xlayer.json`: mainnet addresses after deployment.
+
+## Run it
+
+```bash
+# the app (mainnet data; the contracts' addresses come from app/deployments/xlayer.json)
+cd app && python3 -m http.server 5190     # http://localhost:5190
+
+# against a local fork of mainnet
+anvil --fork-url https://rpc.xlayer.tech --port 8547
+cd contracts && OUT=../deployments/rehearsal.json forge script script/Deploy.s.sol \
+  --rpc-url http://127.0.0.1:8547 --broadcast --private-key <funded key>
+cp deployments/rehearsal.json app/deployments/local.json   # then open http://localhost:5190/?local
+
+# tests
+cd circuits && node --test test/*.test.ts
+cd contracts && forge test
+```
+
+## Revenue
+
+0.10% of the position size on open and on close, paid in USDC to the treasury. Shield tips go to
+whoever runs the keeper. Next: a Sirocco-curated Morpho vault that supplies USDC to these markets.
+Borrowable liquidity is what limits position sizes today, and lenders earn the borrow rate.
+
+## Risks
+
+- Morpho liquidates a position whose LTV reaches the market's LLTV. Sirocco opens at most at
+  81.25% of it, and the Shield helps only if you turn it on and a keeper is running.
+- Leverage multiplies losses: at 2x, a 10% drop in the stock costs 20% of your deposit, plus the
+  borrow rate.
+- Chainlink's equity feeds rest on weekends while the pools trade, so the circuits cap new
+  positions at 2x then.
+- Tokenized stocks, Uniswap pools, Morpho, Chainlink and TapeOut are third-party protocols.
+
+MIT licensed.
