@@ -9,7 +9,7 @@ later you hold two or three times the stock, in your own Morpho position.
 
 ## On X Layer mainnet
 
-**App: https://sirocco-xlayer.vercel.app**
+**App: https://app.sirocco.finance**
 
 | Contract | Address |
 |---|---|
