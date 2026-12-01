@@ -19,7 +19,7 @@ collateral. This repository is Sirocco's entry to the **X Layer TapeOut Accelera
 
 ## 2. The product in one screen
 
-A user picks a stock (NVIDIA, Tesla, S&P 500, Nasdaq 100, Alphabet), a leverage (1.5x to 3x) and
+A user picks a stock (S&P 500, Nasdaq 100, NVIDIA, Alphabet), a leverage (1.5x to 3x) and
 deposits USDC or the stock itself. One transaction:
 
 1. Sirocco flash-borrows USDC from Morpho (free, repaid in the same transaction);
@@ -37,17 +37,18 @@ the rest to the user (in USDC or in the stock).
 
 ### Markets
 
+Four markets, picked by the USDC Morpho has to lend against them (2026-12-01: S&P 500 $1.64M supplied, Nasdaq 100 $0.88M, NVIDIA $0.23M, Alphabet $0.20M). Tesla ($2.4k), SpaceX ($2.5k) and Apple ($44) have collateral but almost no lenders; Circle ($43k) lends at most 62.5%.
+
 | Market | Collateral | Morpho LLTV | Max leverage | Uniswap route (USDC → stock) |
 |---|---|---|---|---|
 | NVIDIA | wNVDAx | 77% | 2.5x | USDC → USDG (0.01%) → wNVDAx (0.05%) |
-| Tesla | wTSLAx | 77% | 2.5x | USDC → wTSLAx (0.05%) |
 | S&P 500 | wSPYx | 86% | 3x | USDC → USDG (0.01%) → wSPYx (0.05%) |
 | Nasdaq 100 | wQQQx | 86% | 3x | USDC → wQQQx (0.05%) |
 | Alphabet | wGOOGLx | 77% | 2.5x | USDC → USDG → wSPYx → wGOOGLx |
 
-Measured on 2026-12-01 (QuoterV2 against Chainlink): buying $10,000 costs 0.08% (QQQ) to 0.53%
-(TSLA); $1,000 costs 0% to 0.11%. Morpho holds about $6.5M USDC, so flash loans never run out.
-What limits size is each market's borrowable USDC (from ~$0.4k on Tesla to ~$155k on the S&P 500
+Measured on 2026-12-01 (QuoterV2 against Chainlink): buying $10,000 costs 0.08% (QQQ) to 0.27%
+(GOOGL); $1,000 costs 0% to 0.11%. Morpho holds about $6.5M USDC, so flash loans never run out.
+What limits size is each market's borrowable USDC (~$20k on NVIDIA and Alphabet to ~$160k on the S&P 500
 on that day); the app shows it live and the circuit refuses a position the market cannot fund.
 
 ### Liquidation, honestly
