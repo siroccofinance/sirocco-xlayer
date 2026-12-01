@@ -303,7 +303,10 @@ export function explain(e) {
 
 async function send(req) {
   const { request } = await pub.simulateContract({ ...req, account: wallet.account });
-  const hash = await wallet.client.writeContract({ ...request, gas: request.gas ?? undefined });
+  // Circuit calls run with a fixed gas budget inside the transaction: a tight wallet estimate can
+  // starve them, so we send 1.5x the estimate plus 300k (unused gas is not paid for).
+  const est = await pub.estimateContractGas({ ...req, account: wallet.account });
+  const hash = await wallet.client.writeContract({ ...request, gas: est * 3n / 2n + 300_000n });
   const rcpt = await pub.waitForTransactionReceipt({ hash });
   if (rcpt.status !== 'success') throw new Error('The transaction failed on chain.');
   return hash;
