@@ -406,7 +406,7 @@ function paintWallet() {
   const a = chain.wallet.account;
   for (const b of document.querySelectorAll('.js-connect')) {
     if (b.id === 'actCta') continue;
-    if (b.closest('.wallet')) b.textContent = a ? short(a) : 'Connect Wallet';
+    if (b.closest('.wallet')) { b.textContent = a ? short(a) : 'Connect Wallet'; b.title = a ? 'Disconnect' : ''; }
     else b.hidden = !!a && b.closest('.hero') !== null ? false : b.hidden;
   }
   const heroBtn = document.querySelector('.hero .js-connect');
@@ -538,6 +538,8 @@ chain.onWallet(() => refreshUser());
 select(location.hash.slice(1) || 'nvdax', false);
 addEventListener('hashchange', () => select(location.hash.slice(1), true));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawChart, 120); });
+
+if (chain.LOCAL) window.__sirocco = { state, chain }; // for the local end-to-end tests
 
 (async () => {
   await chain.loadDeployment();
