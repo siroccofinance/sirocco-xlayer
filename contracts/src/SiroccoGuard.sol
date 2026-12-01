@@ -224,7 +224,8 @@ contract SiroccoGuard {
         uint8 state;
         (state, tripped, healthy) = _step(b.state, f);
         b.state = state;
-        if (healthy && f & 16 != 0) b.lastCounted = uint64(block.timestamp);
+        // a trip restarts the clock: the first healthy beat that counts comes 15 minutes later
+        if (!healthy || (healthy && f & 16 != 0)) b.lastCounted = uint64(block.timestamp);
         emit Beat(market, f, state, tripped);
     }
 
