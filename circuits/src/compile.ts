@@ -29,22 +29,25 @@ export function tabulate(rule: Rule, nIn: number, nOut: number): Uint8Array[] {
   return table;
 }
 
-export function compile(name: string, rule: Rule, nIn: number, nOut: number, opts: CompileOptions = {}): Circuit {
-  const order = opts.order ?? Array.from({ length: nIn }, (_, i) => nIn - 1 - i);
-  if ([...order].sort((a, b) => a - b).join() !== Array.from({ length: nIn }, (_, i) => i).join())
-    throw new Error(`${name}: order must be a permutation of the inputs`);
-  const table = tabulate(rule, nIn, nOut);
+/**
+ * Emits the rule into `net`, reading variable i from signal vars[i]. Returns the output signals.
+ * `order` lists variable indices from the root of the diagram down.
+ */
+export function emit(net: Netlist, rule: Rule, vars: Sig[], nOut: number, order: number[]): Sig[] {
+  const n = vars.length;
+  if ([...order].sort((a, b) => a - b).join() !== Array.from({ length: n }, (_, i) => i).join())
+    throw new Error("order must be a permutation of the variables");
+  const table = tabulate(rule, n, nOut);
 
   // Re-index the table so that the root variable is the most significant bit of the index.
-  const size = 2 ** nIn;
+  const size = 2 ** n;
   const perm = table.map(() => new Uint8Array(size));
   for (let x = 0; x < size; x++) {
     let y = 0;
-    for (let k = 0; k < nIn; k++) y |= ((x >>> order[k]) & 1) << (nIn - 1 - k);
+    for (let k = 0; k < n; k++) y |= ((x >>> order[k]) & 1) << (n - 1 - k);
     for (let o = 0; o < nOut; o++) perm[o][y] = table[o][x];
   }
 
-  const net = new Netlist(nIn);
   const memo = new Map<string, Sig>();
   const node = (t: Uint8Array, depth: number): Sig => {
     let all0 = true;
@@ -61,12 +64,18 @@ export function compile(name: string, rule: Rule, nIn: number, nOut: number, opt
     const half = t.length / 2;
     const lo = node(t.subarray(0, half), depth + 1);
     const hi = node(t.subarray(half), depth + 1);
-    const s = lo === hi ? lo : net.mux(net.in(order[depth]), hi, lo);
+    const s = lo === hi ? lo : net.mux(vars[order[depth]], hi, lo);
     memo.set(key, s);
     return s;
   };
-  const outs = perm.map((t) => node(t, 0));
-  return net.finish(name, outs);
+  return perm.map((t) => node(t, 0));
+}
+
+export function compile(name: string, rule: Rule, nIn: number, nOut: number, opts: CompileOptions = {}): Circuit {
+  const order = opts.order ?? Array.from({ length: nIn }, (_, i) => nIn - 1 - i);
+  const net = new Netlist(nIn);
+  const vars = Array.from({ length: nIn }, (_, i) => net.in(i));
+  return net.finish(name, emit(net, rule, vars, nOut, order));
 }
 
 /** Tries a few variable orders and keeps the smallest circuit. */
