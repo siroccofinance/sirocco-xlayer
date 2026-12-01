@@ -368,25 +368,25 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     // =============================================================================================
 
     /// Turns the Shield on (trigger 0..3: from 84.4%, 87.5%, 90.6% or 93.8% of the LLTV) or off (255).
-    function setShield(uint256 market, uint8 trigger) external {
-        _market(market);
-        if (trigger == type(uint8).max) shieldOf[msg.sender][market] = 0;
-        else if (trigger <= 3) shieldOf[msg.sender][market] = trigger + 1;
+    function setShield(uint256 mi, uint8 trigger) external {
+        _market(mi);
+        if (trigger == type(uint8).max) shieldOf[msg.sender][mi] = 0;
+        else if (trigger <= 3) shieldOf[msg.sender][mi] = trigger + 1;
         else revert ShieldOff();
-        emit ShieldSet(msg.sender, market, trigger);
+        emit ShieldSet(msg.sender, mi, trigger);
     }
 
     /// Deleverages a Shield user's position that got too close to Morpho's liquidation. Anyone can
     /// call it; the caller earns 0.5% of the debt repaid. The Shield circuit decides whether and how far.
-    function protect(address user, uint256 market) external exclusive returns (ProtectResult memory r) {
-        uint8 s = shieldOf[user][market];
+    function protect(address user, uint256 mi) external exclusive returns (ProtectResult memory r) {
+        uint8 s = shieldOf[user][mi];
         if (s == 0) revert ShieldOff();
-        Market storage m = _market(market);
+        Market storage m = _market(mi);
         morpho.accrueInterest(m.params);
 
         (uint256 debt, uint256 value) = _debtAndValue(m, user);
         uint8 ratio = _floorRatio(debt, value, m.params.lltv);
-        (bool allow, uint8 depth) = guard.checkShield(market, user, ratio, s - 1, 0, false);
+        (bool allow, uint8 depth) = guard.checkShield(mi, user, ratio, s - 1, 0, false);
         if (!allow) revert ShieldRefused();
 
         // repay X so that (debt - X) / (value - X) = target LTV, then sell a bit more stock than X
@@ -400,20 +400,20 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         (,, uint128 coll) = morpho.position(m.id, user);
         if (sell > coll) sell = coll;
 
-        morpho.flashLoan(address(usdc), repay, abi.encode(Action.Protect, abi.encode(user, market, sell, msg.sender)));
+        morpho.flashLoan(address(usdc), repay, abi.encode(Action.Protect, abi.encode(user, mi, sell, msg.sender)));
         r = _protectRes;
         delete _protectRes;
 
         // the Shield circuit judges the sale actually made (price against the oracle)
         uint256 fair = sell * price / ORACLE_SCALE;
         uint256 dev = r.received >= fair ? 0 : _divUp((fair - r.received) * 200, fair);
-        (allow,) = guard.checkShield(market, user, ratio, s - 1, dev > 7 ? 7 : uint8(dev), true);
+        (allow,) = guard.checkShield(mi, user, ratio, s - 1, dev > 7 ? 7 : uint8(dev), true);
         if (!allow) revert ShieldRefused();
 
         (uint256 debt2, uint256 value2) = _debtAndValue(m, user);
         if (value2 == 0 ? debt2 != 0 : debt2 * value >= debt * value2) revert ShieldNoProgress();
 
-        emit Protected(user, market, msg.sender, r.repaid, r.sold, r.tip);
+        emit Protected(user, mi, msg.sender, r.repaid, r.sold, r.tip);
     }
 
     function _onProtect(uint256 repay, bytes memory data) internal {
