@@ -1,0 +1,122 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Icon lab</title>
+<style>
+  body { margin: 0; padding: 28px; font: 13px -apple-system, sans-serif; background: #fbe9de; color: #2b211a; }
+  h2 { font-size: 14px; margin: 18px 0 8px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .cell { width: 150px; background: #fff; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cell svg.big { width: 84px; height: 84px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(208,140,108,.25); background: #fff; font-size: 15px; font-weight: 500; }
+  .pill svg { width: 20px; height: 20px; }
+  .tag { font-size: 11px; color: #8a7666; }
+</style></head>
+<body>
+<div id="out"></div>
+<svg width="0" height="0" style="position:absolute">
+  <defs id="defs"></defs>
+</svg>
+<script type="module">
+const P = await (await fetch('mark-parts.json')).json();
+// measure each part once
+const ns = 'http://www.w3.org/2000/svg';
+const tmp = document.createElementNS(ns, 'svg'); document.body.append(tmp);
+const BB = {};
+for (const k in P) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', P[k]); tmp.append(p); const b = p.getBBox(); BB[k] = b; }
+tmp.remove();
+
+
+// fit a rotated part: scale so its rotated bounding box is exactly w wide, centred at (cx, cy)
+function fit(k, rot, cx, cy, w, opts = {}) {
+  const svg = document.createElementNS(ns, 'svg'); document.body.append(svg);
+  const p = document.createElementNS(ns, 'path'); p.setAttribute('d', P[k]);
+  const g = document.createElementNS(ns, 'g'); g.setAttribute('transform', `rotate(${rot})${opts.fy ? ' scale(1 -1)' : ''}`); g.append(p); svg.append(g);
+  const r = g.getBoundingClientRect(); const b = svg.getBoundingClientRect();
+  // use getBBox on the group parent coordinates
+  const bb = g.getBBox(); const m = g.getCTM();
+  // compute rotated bbox numerically from path samples
+  const L = p.getTotalLength(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const a = rot * Math.PI / 180;
+  for (let i = 0; i <= 400; i++) { const q = p.getPointAtLength(L * i / 400); const yy = opts.fy ? -q.y : q.y; const X = q.x * Math.cos(a) - yy * Math.sin(a), Y = q.x * Math.sin(a) + yy * Math.cos(a); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+  svg.remove();
+  const sc = w / (x1 - x0); const sy = sc * (opts.squash ?? 1); const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return { h: (y1 - y0) * sy, svg: `<path d="${P[k]}" fill="${opts.fill}" opacity="${opts.op ?? 1}" transform="translate(${cx} ${cy}) scale(${sc} ${sy}) translate(${-mx} ${-my}) rotate(${rot})${opts.fy ? ' scale(1 -1)' : ''}"/>` };
+}
+// gradients (Spark logic: one two-stop gradient per icon, here in the Sirocco palette)
+const G = {
+  sun:   ['#F6CF5A', '#D9623A'],   // safran to terracotta
+  terra: ['#E58A55', '#B8461F'],   // warm terracotta
+  deep:  ['#C9653A', '#7E2F15'],   // terracotta to burnt
+  peach: ['#F2B58F', '#C2552D'],   // peach to terracotta
+  gold:  ['#F7DC7A', '#E39A3B'],   // light gold
+};
+let gid = 0;
+function grad(name, angle = 135) {
+  const [a, b] = G[name]; const id = 'g' + (gid++);
+  const r = angle * Math.PI / 180, x = Math.cos(r) / 2, y = Math.sin(r) / 2;
+  document.getElementById('defs').insertAdjacentHTML('beforeend',
+    `<linearGradient id="${id}" x1="${.5 - x}" y1="${.5 - y}" x2="${.5 + x}" y2="${.5 + y}"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`);
+  return `url(#${id})`;
+}
+// place a part so its bbox maps into box [x,y,w,h] of a 24 grid (uniform scale, centred), with rotation/flip around the box centre
+function part(k, x, y, s, { rot = 0, fx = false, fy = false, fill, uniform = true, op = 1 } = {}) {
+  const b = BB[k];
+  const sc = s / Math.max(b.width, b.height);
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  return `<path d="${P[k]}" fill="${fill}" opacity="${op}" transform="translate(${x} ${y}) rotate(${rot}) scale(${fx ? -sc : sc} ${fy ? -sc : sc}) translate(${-cx} ${-cy})"/>`;
+}
+// whole mark geometry in mark coordinates (to keep the original spacing)
+const MB = { x: 19.27, y: 19.36, w: 239.84, h: 298.35 };
+function markPart(k, ox, oy, scale, fill, { rot = 0, pivot = [12, 12], op = 1 } = {}) {
+  return `<path d="${P[k]}" fill="${fill}" opacity="${op}" transform="rotate(${rot} ${pivot[0]} ${pivot[1]}) translate(${ox} ${oy}) scale(${scale}) translate(${-MB.x} ${-MB.y})"/>`;
+}
+
+const AMP = () => part('lensTR', 7, 17, 11.5, { fill: grad('gold', 45) }) + part('lensTR', 14.4, 9.6, 19.2, { fill: grad('sun', 45) });
+const H = (cx, cy, w, g, o = {}) => fit('lensTR', -52, cx, cy, w, { fill: grad(g, 90), ...o }).svg;   // horizontal petal (dome up)
+const Vt = (cx, cy, w, g, o = {}) => fit('lensTR', 38, cx, cy, w, { fill: grad(g, 0), ...o }).svg;   // vertical petal
+const coin = (cx, cy, r, g = 'gold') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${grad(g, 45)}"/>`;
+const stairPath = (pts) => pts;
+// soft stairs: convex rounded nosings (petal belly) and concave fillets (band curve)
+function softStairs(steps, { x0 = 2.4, y0 = 21.6, run = 9.6, rise = 7, R = 3.4, r = 2.2 } = {}) {
+  // outline: start bottom left, go up each riser, across each tread, close down the right side
+  let d = `M${x0 + 1.2} ${y0}`;
+  let x = x0, y = y0;
+  d = `M${x0} ${y0 - 1.2} `;
+  for (let i = 0; i < steps; i++) {
+    const top = y0 - rise * (i + 1);
+    const isFirst = i === 0;
+    // riser up to nosing
+    d += `L${x} ${top + R} Q${x} ${top} ${x + R} ${top} `;
+    // tread across to next riser (concave fillet) or to the right edge
+    const nx = x + run;
+    if (i < steps - 1) d += `L${nx - r} ${top} Q${nx} ${top} ${nx} ${top - r} `;
+    else d += `L${nx - R} ${top} Q${nx} ${top} ${nx} ${top + R} `;
+    x = nx;
+  }
+  d += `L${x} ${y0 - 1.2} Q${x} ${y0} ${x - 1.2} ${y0} L${x0 + 1.2} ${y0} Q${x0} ${y0} ${x0} ${y0 - 1.2}Z`;
+  return d;
+}
+const V = {
+  Climb: {
+    'S1 soft 2 steps + coin': () => `<path d="${softStairs(2, { x0: 2.4, y0: 21.6, run: 9.6, rise: 6.4 })}" fill="${grad('terra', 45)}"/>` + coin(16.8, 5.1, 3.3),
+    'S2 soft 2 steps sun': () => `<path d="${softStairs(2, { x0: 2.4, y0: 21.6, run: 9.6, rise: 6.4 })}" fill="${grad('sun', 45)}"/>` + coin(16.8, 5.1, 3.3, 'gold'),
+    'S3 soft 3 steps': () => `<path d="${softStairs(3, { x0: 2, y0: 22, run: 6.7, rise: 6.2, R: 2.6, r: 1.6 })}" fill="${grad('sun', 45)}"/>`,
+    'S4 soft 2 + petal': () => `<path d="${softStairs(2, { x0: 2.4, y0: 21.6, run: 9.6, rise: 6.4 })}" fill="${grad('terra', 45)}"/>` + fit('lensTR', -52, 16.8, 5.2, 8, { fill: grad('gold', 90) }).svg,
+  },
+  Reserve: {
+    'Q1 coin stack 3': () => { const w = 19, sq = .62; const h = fit('lensTR', -52, 0, 0, w, { fill: '#000', squash: sq }).h; const gap = 1, tot = 3 * h + 2 * gap, y0 = 12 - tot / 2 + h / 2; return [['sun', 0], ['terra', 1], ['deep', 2]].map(([g, i]) => fit('lensTR', -52, 12, y0 + i * (h + gap), w, { fill: grad(g, 90), squash: sq }).svg).join(''); },
+    'Q2 coin stack 3 wide': () => { const w = 21, sq = .55; const h = fit('lensTR', -52, 0, 0, w, { fill: '#000', squash: sq }).h; const gap = 1.1, tot = 3 * h + 2 * gap, y0 = 12 - tot / 2 + h / 2; return [['sun', 0], ['terra', 1], ['deep', 2]].map(([g, i]) => fit('lensTR', -52, 12, y0 + i * (h + gap), w, { fill: grad(g, 90), squash: sq }).svg).join(''); },
+    'Q3 stack 3 offset': () => { const w = 18, sq = .6; const h = fit('lensTR', -52, 0, 0, w, { fill: '#000', squash: sq }).h; const gap = 1, tot = 3 * h + 2 * gap, y0 = 12 - tot / 2 + h / 2; return [['sun', 0, 1.6], ['terra', 1, -1.2], ['deep', 2, .6]].map(([g, i, dx]) => fit('lensTR', -52, 12 + dx, y0 + i * (h + gap), w, { fill: grad(g, 90), squash: sq }).svg).join(''); },
+    'Q4 stack 4 thin': () => { const w = 20, sq = .45; const h = fit('lensTR', -52, 0, 0, w, { fill: '#000', squash: sq }).h; const gap = .9, n = 4, tot = n * h + (n - 1) * gap, y0 = 12 - tot / 2 + h / 2; return [['gold', 0], ['sun', 1], ['terra', 2], ['deep', 3]].map(([g, i]) => fit('lensTR', -52, 12, y0 + i * (h + gap), w, { fill: grad(g, 90), squash: sq }).svg).join(''); },
+  },
+};
+
+const out = document.getElementById('out');
+for (const cat in V) {
+  out.insertAdjacentHTML('beforeend', `<h2>${cat}</h2>`);
+  const row = document.createElement('div'); row.className = 'row'; out.append(row);
+  for (const name in V[cat]) {
+    const inner = V[cat][name]();
+    row.insertAdjacentHTML('beforeend', `<div class="cell"><svg class="big" viewBox="0 0 24 24">${inner}</svg><span class="pill"><svg viewBox="0 0 24 24">${inner}</svg>${cat}</span><span class="tag">${name}</span></div>`);
+  }
+}
+</script>
+</body></html>
