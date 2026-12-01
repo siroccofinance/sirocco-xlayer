@@ -36,7 +36,7 @@ test("policy circuit equals the rule on all 131,072 inputs", () => {
   }
 });
 
-test("shield circuit equals the rule on all 4,096 inputs", () => {
+test("shield circuit equals the rule on all 8,192 inputs", () => {
   for (let x = 0; x < 2 ** SHIELD_IN; x++) {
     const v = bits(x, SHIELD_IN);
     assert.deepEqual(shield.eval(v), shieldBits(v), `input ${x}`);
@@ -150,34 +150,44 @@ test("policy: any refusal has a non-zero reason and any allow has reason 0", () 
 // ---- the Shield ------------------------------------------------------------------------------------
 
 const sh = (s: Partial<{ ratio: number; trigger: number; dev: number; seqUp: number; feedOk: number }>) => {
-  const v = encodeShield({ ratio: 28, trigger: 1, dev: 1, seqUp: 1, feedOk: 1, ...s });
+  const v = encodeShield({ ratio: 60, trigger: 1, dev: 1, seqUp: 1, feedOk: 1, ...s });
   const [allow, d0, d1] = shield.eval(v);
   return { allow, depth: d0 + 2 * d1 };
 };
 
 test("shield: acts from the user's trigger, not before", () => {
-  assert.equal(sh({ ratio: 27 }).allow, 0);
-  assert.deepEqual(sh({ ratio: 28 }), { allow: 1, depth: 0 });
-  assert.equal(sh({ trigger: 3, ratio: 29 }).allow, 0);
+  assert.equal(sh({ ratio: 59 }).allow, 0);
+  assert.deepEqual(sh({ ratio: 60 }), { allow: 1, depth: 0 });
+  assert.equal(sh({ trigger: 3, ratio: 61 }).allow, 0);
+  assert.equal(sh({ trigger: 0, ratio: 58 }).allow, 1);
+});
+
+test("shield: triggers sit close to Morpho's liquidation (90.6% to 96.9% of the LLTV)", () => {
+  const t = [0, 1, 2, 3].map((trigger) => {
+    let r = 0;
+    while (r < 63 && !sh({ trigger, ratio: r, dev: 0 }).allow) r++;
+    return r / 64;
+  });
+  assert.deepEqual(t, [58 / 64, 60 / 64, 61 / 64, 62 / 64]);
 });
 
 test("shield: refuses a pool pushed away from the oracle, unless liquidation is near", () => {
   assert.equal(sh({ dev: 3 }).allow, 0);
-  assert.deepEqual(sh({ ratio: 30, dev: 6 }), { allow: 1, depth: 1 });
-  assert.equal(sh({ ratio: 31, dev: 7 }).allow, 0);
+  assert.deepEqual(sh({ ratio: 62, dev: 6 }), { allow: 1, depth: 1 });
+  assert.equal(sh({ ratio: 63, dev: 7 }).allow, 0);
 });
 
 test("shield: cuts deeper as liquidation nears", () => {
-  assert.equal(sh({ ratio: 29 }).depth, 0);
-  assert.equal(sh({ ratio: 30 }).depth, 1);
-  assert.equal(sh({ ratio: 31 }).depth, 2);
+  assert.equal(sh({ ratio: 61 }).depth, 0);
+  assert.equal(sh({ ratio: 62 }).depth, 1);
+  assert.equal(sh({ ratio: 63 }).depth, 2);
 });
 
 test("shield: never with the sequencer down; a broken feed only in an emergency", () => {
-  assert.equal(sh({ seqUp: 0, ratio: 31 }).allow, 0);
+  assert.equal(sh({ seqUp: 0, ratio: 63 }).allow, 0);
   assert.equal(sh({ feedOk: 0 }).allow, 0);
-  assert.equal(sh({ feedOk: 0, ratio: 30 }).allow, 1);
-  assert.equal(shieldRule({ ratio: 31, trigger: 0, dev: 0, seqUp: 1, feedOk: 1 }).allow, 1);
+  assert.equal(sh({ feedOk: 0, ratio: 62 }).allow, 1);
+  assert.equal(shieldRule({ ratio: 63, trigger: 0, dev: 0, seqUp: 1, feedOk: 1 }).allow, 1);
 });
 
 // ---- the breaker -----------------------------------------------------------------------------------

@@ -30,11 +30,11 @@ export function policyCircuit(): Circuit {
 }
 
 export function shieldCircuit(): Circuit {
-  // fields: ratio 0-4, trigger 5-6, dev 7-9, seqUp 10, feedOk 11
+  // fields: ratio 0-5, trigger 6-7, dev 8-10, seqUp 11, feedOk 12
   const orders = [
-    [10, ...rev(0, 5), 6, 5, 11, ...rev(7, 10)],
-    [10, 11, ...rev(0, 5), 6, 5, ...rev(7, 10)],
-    [10, 6, 5, ...rev(0, 5), 11, ...rev(7, 10)],
+    [11, ...rev(0, 6), 7, 6, 12, ...rev(8, 11)],
+    [11, 12, ...rev(0, 6), 7, 6, ...rev(8, 11)],
+    [11, 7, 6, ...rev(0, 6), 12, ...rev(8, 11)],
     rev(0, SHIELD_IN),
   ];
   return compileBest("sirocco-shield", shieldBits, SHIELD_IN, SHIELD_OUT, orders);

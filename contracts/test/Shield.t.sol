@@ -9,7 +9,7 @@ contract ShieldTest is Base {
         super.setUp();
         _open(alice, NVDA, 2_000e6, X2_5); // 60% LTV on a 77% market: ~78% of the LLTV
         vm.prank(alice);
-        amp.setShield(NVDA, 1); // from 87.5% of the LLTV
+        amp.setShield(NVDA, 1); // from 93.75% of the LLTV
     }
 
     function _protect() internal returns (SiroccoAmplify.ProtectResult memory) {
@@ -23,30 +23,30 @@ contract ShieldTest is Base {
         amp.protect(alice, NVDA);
     }
 
-    function test_deleverages_back_to_75_percent_of_the_lltv() public {
-        _crash(NVDA, -1_200); // NVIDIA -12%: ~88.6% of the LLTV
+    function test_deleverages_back_to_84_percent_of_the_lltv() public {
+        _crash(NVDA, -1_800); // NVIDIA -18%: ~95% of the LLTV, Morpho liquidates at ~-22%
         (,,,, uint256 before) = _position(alice, NVDA);
-        assertGe(before, 0.875e18);
+        assertGe(before, 0.9375e18);
         SiroccoAmplify.ProtectResult memory r = _protect();
         (,,,, uint256 afterR) = _position(alice, NVDA);
-        assertLt(afterR, 0.76e18, "back to ~75% of the LLTV");
-        assertGt(afterR, 0.70e18, "but not more than needed");
+        assertLt(afterR, 0.85e18, "back to ~84% of the LLTV");
+        assertGt(afterR, 0.80e18, "but not more than needed");
         assertGt(usdc.balanceOf(keeper), 0, "keeper tipped");
         assertApproxEqRel(r.tip, r.repaid * 50 / 10_000, 0.05e18);
         assertEq(usdc.balanceOf(address(amp)), 0);
     }
 
     function test_cuts_deeper_near_liquidation() public {
-        _crash(NVDA, -1_800); // ~95% of the LLTV
+        _crash(NVDA, -2_100); // ~98.6% of the LLTV: a step from liquidation
         (,,,, uint256 before) = _position(alice, NVDA);
-        assertGe(before, 0.9375e18, "emergency band");
+        assertGe(before, 0.984375e18, "emergency band");
         _protect();
         (,,,, uint256 afterR) = _position(alice, NVDA);
-        assertLt(afterR, 0.70e18);
+        assertLt(afterR, 0.77e18, "back to ~75%");
     }
 
     function test_cheaper_than_a_morpho_liquidation() public {
-        _crash(NVDA, -1_200);
+        _crash(NVDA, -1_800);
         (uint256 coll0, uint256 debt0, uint256 value0,,) = _position(alice, NVDA);
         _protect();
         (uint256 coll1, uint256 debt1, uint256 value1,,) = _position(alice, NVDA);
@@ -70,8 +70,8 @@ contract ShieldTest is Base {
 
     function test_respects_the_users_trigger() public {
         vm.prank(alice);
-        amp.setShield(NVDA, 3); // from 93.8%
-        _moveOracle(NVDA, -1_200); // ~88.6%
+        amp.setShield(NVDA, 3); // from 96.9%
+        _moveOracle(NVDA, -1_800); // ~95%
         vm.prank(keeper);
         vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
         amp.protect(alice, NVDA);
@@ -86,23 +86,23 @@ contract ShieldTest is Base {
     }
 
     function test_refuses_to_sell_into_a_pool_far_below_the_oracle() public {
-        _moveOracle(NVDA, -1_200); // in the trigger band at Morpho's price
-        _movePool(NVDA, -1_700); // but the pool is ~5% under it: a sale would give the stock away
+        _moveOracle(NVDA, -1_800); // in the trigger band at Morpho's price
+        _movePool(NVDA, -2_300); // but the pool is ~6% under it: a sale would give the stock away
         vm.prank(keeper);
         vm.expectRevert(); // the sale cannot fill inside the cap
         amp.protect(alice, NVDA);
     }
 
     function test_accepts_a_worse_pool_when_liquidation_is_near() public {
-        _moveOracle(NVDA, -1_800); // ~95% of the LLTV
-        _movePool(NVDA, -2_000); // pool ~2.4% under the oracle: within the emergency band
+        _moveOracle(NVDA, -2_100); // ~98.6% of the LLTV
+        _movePool(NVDA, -2_300); // pool ~2.5% under the oracle: within the emergency band
         _protect();
         (,,,, uint256 r) = _position(alice, NVDA);
-        assertLt(r, 0.75e18);
+        assertLt(r, 0.80e18);
     }
 
     function test_a_sandwich_cannot_take_more_than_the_band() public {
-        _crash(NVDA, -1_200); // in the trigger band, pool and oracle together
+        _crash(NVDA, -1_800); // in the trigger band, pool and oracle together
         _movePool(NVDA, -200); // a keeper pushes the pool 2% under the oracle before protecting
         vm.prank(keeper);
         vm.expectRevert(); // over the 1.5% cap: the sale does not fill
@@ -111,7 +111,7 @@ contract ShieldTest is Base {
 
     function test_turned_on_in_the_same_transaction_as_the_open() public {
         SiroccoAmplify.OpenParams memory o = _openParams(SPY, 1_000e6, 0, X2);
-        o.shield = 3; // trigger 2: from 90.6% of the LLTV
+        o.shield = 3; // trigger 2: from 95.3% of the LLTV
         vm.prank(bob);
         amp.open(o);
         assertEq(amp.shieldOf(bob, SPY), 3);

@@ -11,7 +11,7 @@ import {XLayer} from "../script/XLayer.sol";
 contract GuardTest is Base {
     function test_pins_the_circuits() public view {
         guard.checkCircuit(d.ids[0], d.hashes[0], 17, 4, 0);
-        guard.checkCircuit(d.ids[1], d.hashes[1], 12, 3, 0);
+        guard.checkCircuit(d.ids[1], d.hashes[1], 13, 3, 0);
         guard.checkCircuit(d.ids[2], d.hashes[2], 5, 2, 4);
     }
 

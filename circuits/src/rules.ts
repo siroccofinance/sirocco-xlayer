@@ -114,29 +114,30 @@ export const policyBits = (x: number[]): number[] => {
 // Circuit 2: Shield (combinational), asked on every keeper deleverage
 // ------------------------------------------------------------------------------------------------
 
-export const SHIELD_IN = 12;
+export const SHIELD_IN = 13;
 export const SHIELD_OUT = 3;
 
 export interface ShieldInput {
-  /** Position LTV over LLTV, in 32nds, rounded down, capped at 31 (5 bits). */
+  /** Position LTV over LLTV, in 64ths, rounded down, capped at 63 (6 bits). */
   ratio: number;
-  /** The user's trigger (2 bits): 27, 28, 29 or 30 32nds (84.4%, 87.5%, 90.6%, 93.8%). */
+  /** The user's trigger (2 bits): 58, 60, 61 or 62 64ths (90.6%, 93.75%, 95.3%, 96.9%). */
   trigger: number;
-  /** |pool price - Chainlink| in 0.5% steps, rounded up, capped at 7 (3 bits). */
+  /** |execution price - Chainlink| in 0.5% steps, rounded up, capped at 7 (3 bits). */
   dev: number;
   seqUp: number;
   /** The oracle answer is valid (fresh, or resting while the market is closed). */
   feedOk: number;
 }
 
-export const SHIELD_TRIGGERS = [27, 28, 29, 30] as const;
-/** From this ratio on, Morpho's liquidation is close: the Shield accepts a worse pool. */
-export const SHIELD_EMERGENCY = 30;
+/** Close to Morpho's liquidation on purpose: the Shield only sells when it must. */
+export const SHIELD_TRIGGERS = [58, 60, 61, 62] as const;
+/** From this ratio on, Morpho's liquidation is a few % away: the Shield accepts a worse pool. */
+export const SHIELD_EMERGENCY = 62;
 /** Pool deviation accepted: 1% normally, 3% in an emergency. */
 export const SHIELD_DEV = 2;
 export const SHIELD_EMERGENCY_DEV = 6;
-/** Where a deleverage brings the position, in 32nds of the LLTV, by depth code. */
-export const SHIELD_TARGETS = [24, 22, 20, 0] as const; // 75%, 68.75%, 62.5%
+/** Where a deleverage brings the position, in 64ths of the LLTV, by depth: just enough room. */
+export const SHIELD_TARGETS = [54, 51, 48, 0] as const; // 84.4%, 79.7%, 75%
 
 export function shieldRule(s: ShieldInput): { allow: number; depth: number } {
   const deny = { allow: 0, depth: 0 };
@@ -151,16 +152,16 @@ export function shieldRule(s: ShieldInput): { allow: number; depth: number } {
 }
 
 export function encodeShield(s: ShieldInput): number[] {
-  return [...bits(s.ratio, 5), ...bits(s.trigger, 2), ...bits(s.dev, 3), s.seqUp ? 1 : 0, s.feedOk ? 1 : 0];
+  return [...bits(s.ratio, 6), ...bits(s.trigger, 2), ...bits(s.dev, 3), s.seqUp ? 1 : 0, s.feedOk ? 1 : 0];
 }
 
 export function decodeShield(x: number[]): ShieldInput {
   return {
-    ratio: num(x.slice(0, 5)),
-    trigger: num(x.slice(5, 7)),
-    dev: num(x.slice(7, 10)),
-    seqUp: x[10],
-    feedOk: x[11],
+    ratio: num(x.slice(0, 6)),
+    trigger: num(x.slice(6, 8)),
+    dev: num(x.slice(8, 11)),
+    seqUp: x[11],
+    feedOk: x[12],
   };
 }
 
