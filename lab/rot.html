@@ -1,0 +1,68 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Icon lab</title>
+<style>
+  body { margin: 0; padding: 28px; font: 13px -apple-system, sans-serif; background: #fbe9de; color: #2b211a; }
+  h2 { font-size: 14px; margin: 18px 0 8px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .cell { width: 150px; background: #fff; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cell svg.big { width: 84px; height: 84px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(208,140,108,.25); background: #fff; font-size: 15px; font-weight: 500; }
+  .pill svg { width: 20px; height: 20px; }
+  .tag { font-size: 11px; color: #8a7666; }
+</style></head>
+<body>
+<div id="out"></div>
+<svg width="0" height="0" style="position:absolute">
+  <defs id="defs"></defs>
+</svg>
+<script type="module">
+const P = await (await fetch('mark-parts.json')).json();
+// measure each part once
+const ns = 'http://www.w3.org/2000/svg';
+const tmp = document.createElementNS(ns, 'svg'); document.body.append(tmp);
+const BB = {};
+for (const k in P) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', P[k]); tmp.append(p); const b = p.getBBox(); BB[k] = b; }
+tmp.remove();
+
+// gradients (Spark logic: one two-stop gradient per icon, here in the Sirocco palette)
+const G = {
+  sun:   ['#F6CF5A', '#D9623A'],   // safran to terracotta
+  terra: ['#E58A55', '#B8461F'],   // warm terracotta
+  deep:  ['#C9653A', '#7E2F15'],   // terracotta to burnt
+  peach: ['#F2B58F', '#C2552D'],   // peach to terracotta
+  gold:  ['#F7DC7A', '#E39A3B'],   // light gold
+};
+let gid = 0;
+function grad(name, angle = 135) {
+  const [a, b] = G[name]; const id = 'g' + (gid++);
+  const r = angle * Math.PI / 180, x = Math.cos(r) / 2, y = Math.sin(r) / 2;
+  document.getElementById('defs').insertAdjacentHTML('beforeend',
+    `<linearGradient id="${id}" x1="${.5 - x}" y1="${.5 - y}" x2="${.5 + x}" y2="${.5 + y}"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`);
+  return `url(#${id})`;
+}
+// place a part so its bbox maps into box [x,y,w,h] of a 24 grid (uniform scale, centred), with rotation/flip around the box centre
+function part(k, x, y, s, { rot = 0, fx = false, fy = false, fill, uniform = true, op = 1 } = {}) {
+  const b = BB[k];
+  const sc = s / Math.max(b.width, b.height);
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  return `<path d="${P[k]}" fill="${fill}" opacity="${op}" transform="translate(${x} ${y}) rotate(${rot}) scale(${fx ? -sc : sc} ${fy ? -sc : sc}) translate(${-cx} ${-cy})"/>`;
+}
+// whole mark geometry in mark coordinates (to keep the original spacing)
+const MB = { x: 19.27, y: 19.36, w: 239.84, h: 298.35 };
+function markPart(k, ox, oy, scale, fill, { rot = 0, pivot = [12, 12], op = 1 } = {}) {
+  return `<path d="${P[k]}" fill="${fill}" opacity="${op}" transform="rotate(${rot} ${pivot[0]} ${pivot[1]}) translate(${ox} ${oy}) scale(${scale}) translate(${-MB.x} ${-MB.y})"/>`;
+}
+
+const AMP = () => part('lensTR', 7, 17, 11.5, { fill: grad('gold', 45) }) + part('lensTR', 14.4, 9.6, 19.2, { fill: grad('sun', 45) });
+const V = { Rot: Object.fromEntries([-90,-75,-60,-45,-30,-15,0,15,30,45,60,75].map(r => [String(r), () => `<rect x='0' y='0' width='24' height='24' fill='none' stroke='#ccc' stroke-width='.2'/>` + part('lensTR', 12, 12, 16, { rot: r, fill: '#c2552d' })])) };
+const out = document.getElementById('out');
+for (const cat in V) {
+  out.insertAdjacentHTML('beforeend', `<h2>${cat}</h2>`);
+  const row = document.createElement('div'); row.className = 'row'; out.append(row);
+  for (const name in V[cat]) {
+    const inner = V[cat][name]();
+    row.insertAdjacentHTML('beforeend', `<div class="cell"><svg class="big" viewBox="0 0 24 24">${inner}</svg><span class="pill"><svg viewBox="0 0 24 24">${inner}</svg>${cat}</span><span class="tag">${name}</span></div>`);
+  }
+}
+</script>
+</body></html>
