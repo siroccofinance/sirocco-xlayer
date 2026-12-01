@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sirocco App</title>
+  <title>Sirocco Amplify | X Layer</title>
+  <meta name="description" content="Leverage on tokenized stocks, borrowed from Morpho on X Layer, guarded by TapeOut circuits.">
   <link rel="icon" href="assets/sirocco-mark-terracotta.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -19,7 +20,7 @@
       <nav class="tile nav" aria-label="Main">
         <a class="pill is-on" href="#">
           <img class="pill__ic" src="assets/icons/amplify.svg" alt="" width="20" height="20">
-          Amplify <span class="pill__tag">4x</span>
+          Amplify <span class="pill__tag">3x</span>
         </a>
         <a class="pill" href="#">
           <img class="pill__ic" src="assets/icons/reserve.svg" alt="" width="20" height="20">
@@ -35,9 +36,10 @@
         </a>
       </nav>
       <div class="tile wallet">
-        <button class="sq sq--net" type="button" aria-label="Network: Solana" title="Solana"><span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="sol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sol)" d="M5.6 16.1a.6.6 0 0 1 .4-.2h14.2c.3 0 .4.3.2.5l-2 2a.6.6 0 0 1-.4.2H3.8c-.3 0-.4-.3-.2-.5zm0-10.6a.6.6 0 0 1 .4-.2h14.2c.3 0 .4.3.2.5l-2 2a.6.6 0 0 1-.4.2H3.8c-.3 0-.4-.3-.2-.5zm12.8 5.3a.6.6 0 0 0-.4-.2H3.8c-.3 0-.4.3-.2.5l2 2c.1.1.3.2.4.2h14.2c.3 0 .4-.3.2-.5z"/></svg></span>
+        <button class="sq sq--net" type="button" aria-label="Network: X Layer" title="X Layer mainnet"><span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 4h4.2l3.8 5.1L15.8 4H20l-5.9 7.9L20 20h-4.2L12 14.8 8.2 20H4l5.9-8.1z"/></svg></span>
         </button>
+        <span class="wallet__bal" id="walletBal"></span>
         <button class="btn btn--warm js-connect" type="button">Connect Wallet</button>
         <div class="menu">
           <button class="sq menu__btn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" id="menuBtn">
@@ -46,16 +48,16 @@
           <div class="menu__panel" id="menuPanel" role="menu" hidden>
             <div class="menu__group menu__group--products">
               <p class="menu__h">Products</p>
-              <a role="menuitem" href="#"><img src="assets/icons/amplify.svg" alt="">Amplify<span>Up to 4x on stocks</span></a>
+              <a role="menuitem" href="#"><img src="assets/icons/amplify.svg" alt="">Amplify<span>Up to 3x on stocks</span></a>
               <a role="menuitem" href="#"><img src="assets/icons/reserve.svg" alt="">Reserve<span>Earn from lending</span></a>
               <a role="menuitem" href="https://solclimb.sirocco.finance" target="_blank" rel="noopener"><img src="assets/icons/climb.svg" alt="">Climb<span>The one minute game</span></a>
               <a role="menuitem" href="#"><img src="assets/icons/portfolio.svg" alt="">Portfolio<span>Your positions</span></a>
             </div>
             <div class="menu__group">
               <p class="menu__h">Learn</p>
-              <a role="menuitem" href="#">How Sirocco works</a>
-              <a role="menuitem" href="#">Documentation</a>
-              <a role="menuitem" href="#">Risk disclosure</a>
+              <a role="menuitem" href="https://github.com/siroccofinance/sirocco-xlayer#how-it-works" target="_blank" rel="noopener">How Sirocco works</a>
+              <a role="menuitem" href="https://github.com/siroccofinance/sirocco-xlayer" target="_blank" rel="noopener">Source code</a>
+              <a role="menuitem" href="https://github.com/siroccofinance/sirocco-xlayer#risks" target="_blank" rel="noopener">Risk disclosure</a>
               <a role="menuitem" href="#">FAQ</a>
             </div>
             <div class="menu__group">
@@ -67,7 +69,7 @@
               </div>
             </div>
             <div class="menu__foot">
-              <span class="menu__net"><i></i>Solana devnet</span>
+              <span class="menu__net"><i></i>X Layer mainnet</span>
               <span><a href="#">Terms</a><a href="#">Privacy</a></span>
             </div>
           </div>
@@ -77,15 +79,8 @@
 
     <!-- Title + stats strip -->
     <div class="head">
-      <h1 class="head__title">Amplify<button class="info" type="button" aria-label="About Amplify" data-tip="Leverage on tokenized stocks, up to 4x, with no liquidation."><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r=".85" fill="currentColor"/></svg></button></h1>
-      <div class="stats">
-        <span class="stats__demo">Demo data</span>
-        <span class="stats__item">TVL: <b>$12.4M</b></span>
-        <span class="stats__item">Users: <b>1,248</b></span>
-        <span class="stats__item">Max exposure: <b>4x</b></span>
-        <span class="stats__item">Reserve liquidity: <b>$3.1M</b> USDC</span>
-        <a class="stats__out" href="#" aria-label="Open analytics"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M14 12v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      </div>
+      <h1 class="head__title">Amplify<button class="info" type="button" aria-label="About Amplify" data-tip="Leverage on tokenized stocks up to 3x, borrowed from Morpho on X Layer, guarded by TapeOut circuits."><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r=".85" fill="currentColor"/></svg></button></h1>
+      <div class="stats" id="stats"><span class="stats__demo stats__live">Loading X Layer…</span></div>
     </div>
 
     <div class="layout">
@@ -113,7 +108,7 @@
           </div>
           <div class="hero__cta">
             <button class="btn btn--warm btn--lg js-connect" type="button">Connect Wallet</button>
-            <a class="btn btn--dark btn--lg" href="#simulate">Try the simulator</a>
+            <a class="btn btn--dark btn--lg" href="#simulate">Simulate</a>
           </div>
         </section>
 
@@ -128,12 +123,12 @@
               <div class="chart__ctl">
                 <div class="seg" id="modeSeg">
                   <button type="button" data-v="price" class="is-on">Price</button>
-                  <button type="button" data-v="amp">At 4x</button>
+                  <button type="button" data-v="amp">At 2x</button>
                 </div>
                 <div class="seg" id="rangeSeg">
-                  <button type="button" data-v="1W">1W</button>
-                  <button type="button" data-v="1M" class="is-on">1M</button>
-                  <button type="button" data-v="1Y">1Y</button>
+                  <button type="button" data-v="1D">1D</button>
+                  <button type="button" data-v="1W" class="is-on">1W</button>
+                  <button type="button" data-v="1M">1M</button>
                   <button type="button" data-v="All">All</button>
                 </div>
               </div>
@@ -148,21 +143,21 @@
             <span class="badge" id="actBadge"></span>
             <h3 class="act__title swap" id="actTitle"></h3>
             <p class="act__text swap" id="actText"></p>
+            <div class="act__amt">
+              <p class="k">Deposit</p>
+              <label class="amt"><input id="amount" type="number" inputmode="decimal" min="0" step="any" value="100" aria-label="USDC to deposit"><span class="amt__unit">USDC</span><button type="button" class="amt__max" id="maxBtn">Max</button></label>
+            </div>
             <div class="act__lev">
               <p class="k">Leverage</p>
-              <div class="seg seg--full" id="levSeg">
-                <button type="button" data-v="1">1x</button>
-                <button type="button" data-v="2">2x</button>
-                <button type="button" data-v="3">3x</button>
-                <button type="button" data-v="4" class="is-on">4x</button>
-              </div>
+              <div class="seg seg--full" id="levSeg"></div>
             </div>
             <div class="act__nums">
-              <div><p class="k">Exposure on $1,000</p><p class="v" id="expV">$4,000</p></div>
+              <div><p class="k" id="expK">Exposure on $100</p><p class="v" id="expV">$200</p></div>
               <span class="vr"></span>
-              <div><p class="k">Max loss</p><p class="v" id="lossV">$1,000</p></div>
+              <div><p class="k">Morpho liquidates after</p><p class="v" id="lossV">…</p></div>
             </div>
-            <button class="btn btn--deep btn--pill js-connect" type="button" id="actCta"></button>
+            <p class="act__sim" id="simLine"></p>
+            <button class="btn btn--deep btn--pill" type="button" id="actCta">Connect Wallet</button>
           </section>
         </div>
 
@@ -178,14 +173,15 @@
 
         <section class="block">
           <h4 class="block__h">Positions</h4>
-          <div class="cols"><span>Market</span><span>Leverage</span><span>Exposure</span><span>P&amp;L</span></div>
-          <div class="glass empty">
+          <div class="cols cols--pos"><span>Market</span><span>Leverage</span><span>Exposure</span><span>P&amp;L</span><span>Health</span><span></span></div>
+          <div class="positions" id="positions"></div>
+          <div class="glass empty" id="empty">
             <span id="emptyIc"></span>
             <div class="empty__t">
               <p>No open positions yet</p>
-              <span>Connect your wallet to see and manage your positions.</span>
+              <span id="emptyText">Connect your wallet to see and manage your positions.</span>
             </div>
-            <button class="btn btn--warm empty__cta js-connect" type="button">Connect Wallet</button>
+            <button class="btn btn--warm empty__cta js-connect" type="button" id="emptyCta">Connect Wallet</button>
           </div>
         </section>
       </main>
