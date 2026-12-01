@@ -34,9 +34,10 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     uint256 public constant FEE_BPS = 10;
     /// What a keeper earns for a Shield deleverage, on the debt it repays: 0.5%.
     uint256 public constant TIP_BPS = 50;
-    /// Stock withdrawn on top of the debt repaid by a Shield deleverage, to cover the tip and the
-    /// swap: 1.5%. What is left over repays more debt.
-    uint256 public constant SHIELD_BUFFER_BPS = 150;
+    /// Most stock a Shield deleverage may take out, over the debt it repays at the oracle price:
+    /// +10%. It sells only what buys the debt and the tip back (exact output) and returns the rest
+    /// as collateral; the Shield circuit then judges the price the sale got.
+    uint256 public constant SHIELD_MAX_SELL_BPS = 1_000;
     /// Leverage codes: leverage = 1 + code / 2.
     uint8 public constant MAX_LEV_CODE = 7;
     /// Shield targets in 32nds of the LLTV, by depth (circuits/src/rules.ts SHIELD_TARGETS).
@@ -396,7 +397,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         uint256 repay = (debt - aim) * WAD / (WAD - target);
         if (repay > debt) repay = debt;
         uint256 price = IMorphoOracle(m.params.oracle).price();
-        uint256 sell = _divUp(repay * (10_000 + SHIELD_BUFFER_BPS) * ORACLE_SCALE, 10_000 * price);
+        uint256 sell = _divUp(repay * (10_000 + SHIELD_MAX_SELL_BPS) * ORACLE_SCALE, 10_000 * price);
         (,, uint128 coll) = morpho.position(m.id, user);
         if (sell > coll) sell = coll;
 
@@ -405,7 +406,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         delete _protectRes;
 
         // the Shield circuit judges the sale actually made (price against the oracle)
-        uint256 fair = sell * price / ORACLE_SCALE;
+        uint256 fair = r.sold * price / ORACLE_SCALE;
         uint256 dev = r.received >= fair ? 0 : _divUp((fair - r.received) * 200, fair);
         (allow,) = guard.checkShield(mi, user, ratio, s - 1, dev > 7 ? 7 : uint8(dev), true);
         if (!allow) revert ShieldRefused();
@@ -417,26 +418,28 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     }
 
     function _onProtect(uint256 repay, bytes memory data) internal {
-        (address user, uint256 mi, uint256 sell, address keeper) = abi.decode(data, (address, uint256, uint256, address));
+        (address user, uint256 mi, uint256 maxSell, address keeper) =
+            abi.decode(data, (address, uint256, uint256, address));
         Market storage m = _markets[mi];
         uint256 repaid = _repayUpTo(m, user, repay);
-        morpho.withdrawCollateral(m.params, sell, user, address(this));
-        uint256 got = _swapIn(m.sellPath, sell, 0);
-        if (got < repay) revert Slippage(got, repay);
+        morpho.withdrawCollateral(m.params, maxSell, user, address(this));
 
+        // sell just enough stock for the flash loan and the keeper's tip
         uint256 tip = repay * TIP_BPS / 10_000;
-        uint256 left = got - repay;
-        if (tip > left) tip = left;
+        uint256 need = repay + tip;
+        uint256 sold = _swapOut(m.buyPath, need, maxSell);
         if (tip > 0) usdc.safeTransfer(keeper, tip);
-        left -= tip;
-        if (left > 0) {
-            uint256 extra = _repayUpTo(m, user, left);
-            repaid += extra;
-            left -= extra;
-            if (left > 0) usdc.safeTransfer(user, left);
+
+        // the stock not sold goes back to the user's collateral
+        uint256 unused = maxSell - sold;
+        if (unused > 0) {
+            IERC20(m.params.collateralToken).forceApprove(address(morpho), unused);
+            morpho.supplyCollateral(m.params, unused, user, "");
         }
+        // a debt smaller than the flash loan (rounding) leaves USDC over: it is the user's
+        if (repaid < repay) usdc.safeTransfer(user, repay - repaid);
         usdc.forceApprove(address(morpho), repay);
-        _protectRes = ProtectResult({repaid: repaid, sold: sell, received: got, tip: tip});
+        _protectRes = ProtectResult({repaid: repaid, sold: sold, received: need, tip: tip});
     }
 
     // =============================================================================================
