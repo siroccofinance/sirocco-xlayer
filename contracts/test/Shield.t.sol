@@ -109,6 +109,22 @@ contract ShieldTest is Base {
         amp.protect(alice, NVDA);
     }
 
+    function test_turned_on_in_the_same_transaction_as_the_open() public {
+        SiroccoAmplify.OpenParams memory o = _openParams(SPY, 1_000e6, 0, X2);
+        o.shield = 3; // trigger 2: from 90.6% of the LLTV
+        vm.prank(bob);
+        amp.open(o);
+        assertEq(amp.shieldOf(bob, SPY), 3);
+        o.shield = type(uint8).max; // and off again with the next open
+        vm.prank(bob);
+        amp.open(o);
+        assertEq(amp.shieldOf(bob, SPY), 0);
+        o.shield = 5;
+        vm.prank(bob);
+        vm.expectRevert(SiroccoAmplify.ShieldOff.selector);
+        amp.open(o);
+    }
+
     function test_bad_trigger() public {
         vm.prank(alice);
         vm.expectRevert(SiroccoAmplify.ShieldOff.selector);
