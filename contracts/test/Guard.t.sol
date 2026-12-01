@@ -123,17 +123,15 @@ contract GuardTest is Base {
     }
 
     function test_breaker_trips_on_a_dry_market() public {
-        // borrow everything the TSLA market has left
-        uint256 liq = oracle.liquidity(TSLA);
+        // a GOOGL market with $10 left to lend
         vm.mockCall(
             address(morpho),
-            abi.encodeWithSignature("market(bytes32)", XLayer.MKT_TSLA),
+            abi.encodeWithSignature("market(bytes32)", XLayer.MKT_GOOGL),
             abi.encode(uint128(1_000e6), uint128(1_000e12), uint128(1_000e6 - 10e6), uint128(990e12), uint128(block.timestamp), uint128(0))
         );
-        (bool tripped,, uint8 f) = guard.preview(TSLA);
+        (bool tripped,, uint8 f) = guard.preview(GOOGL);
         assertTrue(f & 8 != 0, "dry");
         assertTrue(tripped);
-        liq; // silence
     }
 
     // ---- sessions --------------------------------------------------------------------------------
@@ -171,7 +169,7 @@ contract GuardTest is Base {
     // ---- oracle ----------------------------------------------------------------------------------
 
     function test_twap_tracks_chainlink() public view {
-        for (uint256 m; m < 5; m++) {
+        for (uint256 m; m < N; m++) {
             (uint256 cl,) = oracle.chainlink(m);
             uint256 tw = oracle.twap(m);
             assertApproxEqRel(tw, cl, 0.02e18, oracle.market(m).symbol);
@@ -180,13 +178,13 @@ contract GuardTest is Base {
 
     function test_oracle_rejects_a_bad_config() public {
         SiroccoOracle.MarketConfig[] memory c = XLayer.oracleConfigs();
-        c[0].morphoId = XLayer.MKT_SPY; // NVIDIA config with the S&P 500 market
+        c[0].morphoId = XLayer.MKT_NVDA; // S&P 500 config with the NVIDIA market
         vm.expectRevert(abi.encodeWithSelector(SiroccoOracle.BadConfig.selector, uint256(0)));
         new SiroccoOracle(morpho, IAggregator(XLayer.FEED_SEQUENCER), c);
     }
 
     function _keepFeedsFresh() internal {
-        for (uint256 m; m < 5; m++) {
+        for (uint256 m; m < N; m++) {
             IAggregator f = oracle.market(m).feed;
             (uint80 id, int256 a,,, uint80 ans) = f.latestRoundData();
             vm.mockCall(
