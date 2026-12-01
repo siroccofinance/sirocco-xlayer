@@ -18,3 +18,22 @@ jobs:
       - name: Netlists are up to date
         working-directory: circuits
         run: node src/build.ts && git diff --exit-code build
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Cache the fork's RPC responses (pinned block)
+        uses: actions/cache@v4
+        with:
+          path: ~/.foundry/cache/rpc
+          key: xlayer-fork-77377358
+      - name: Build
+        working-directory: contracts
+        run: forge build --sizes
+      - name: Tests on a fork of X Layer mainnet
+        working-directory: contracts
+        run: forge test
