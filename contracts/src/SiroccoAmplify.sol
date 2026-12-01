@@ -79,6 +79,21 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     /// Shield per user and market: 0 off, else trigger code + 1.
     mapping(address user => mapping(uint256 market => uint8)) public shieldOf;
 
+    /// What a user put into a market minus what they took out, in USDC (stock valued at Morpho's
+    /// price when it moved). The app shows P&L as equity now minus this.
+    mapping(address user => mapping(uint256 market => int256)) public netDeposit;
+
+    struct Stats {
+        uint128 volume; // USDC size of every open, increase, close and Shield sale
+        uint64 opens;
+        uint64 closes;
+        uint64 shields;
+        uint64 users;
+    }
+
+    mapping(uint256 market => Stats) public stats;
+    mapping(address user => bool) public seen;
+
     // ---- transaction state ----
     uint256 private constant IDLE = 1;
     uint256 private constant BUSY = 2;
@@ -259,6 +274,15 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         uint8 reason = guard.checkOpen(o.market, msg.sender, o.lev, m.lltvClass, ratio, impact);
         if (reason != 0) revert Refused(reason);
 
+        netDeposit[msg.sender][o.market] += int256(equity);
+        Stats storage st = stats[o.market];
+        st.volume += uint128(r.spent + o.stockIn * price / ORACLE_SCALE);
+        st.opens++;
+        if (!seen[msg.sender]) {
+            seen[msg.sender] = true;
+            st.users++;
+        }
+
         emit Opened(msg.sender, o.market, o.lev, o.usdcIn, o.stockIn, r.bought, r.borrowed, r.fee);
     }
 
@@ -335,6 +359,13 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         if (r.fee > 0) outT.safeTransfer(treasury, r.fee);
         if (net > 0) outT.safeTransfer(msg.sender, net);
         r.out = net;
+
+        uint256 price = IMorphoOracle(m.params.oracle).price();
+        uint256 netUsd = c.toStock ? net * price / ORACLE_SCALE : net;
+        netDeposit[msg.sender][c.market] -= int256(netUsd);
+        Stats storage st = stats[c.market];
+        st.volume += uint128(r.withdrawn * price / ORACLE_SCALE);
+        st.closes++;
 
         emit Closed(msg.sender, c.market, c.fractionBps, c.toStock, r.repaid, net, r.fee);
     }
@@ -413,6 +444,9 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
 
         (uint256 debt2, uint256 value2) = _debtAndValue(m, user);
         if (value2 == 0 ? debt2 != 0 : debt2 * value >= debt * value2) revert ShieldNoProgress();
+
+        stats[mi].volume += uint128(r.received);
+        stats[mi].shields++;
 
         emit Protected(user, mi, msg.sender, r.repaid, r.sold, r.tip);
     }
