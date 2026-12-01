@@ -3,7 +3,7 @@
 import { STOCK_LOGOS } from './stock-logos.js';
 import { initNavIcons } from './nav-icons.js';
 import { ICONS, EMPTY, ensureIconDefs } from './detail-icons.js';
-import { MARKETS as CONFIG, LEVERAGES, SHIELD_TRIGGERS, FEE } from './config.js';
+import { MARKETS as CONFIG, LEVERAGES, SHIELD_TRIGGERS, SHIELD_DEFAULT, FEE } from './config.js';
 import * as chain from './chain.js';
 
 const MARKETS = CONFIG.map((m) => ({ ...m, price: 0, chg: 0 }));
@@ -40,7 +40,7 @@ function coin(m, size, { lev = '' } = {}) {
 }
 
 // ---------- state ----------
-const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, shield: 1, live: {}, user: null, busy: false, decisions: [] };
+const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, shield: SHIELD_DEFAULT, live: {}, user: null, busy: false, decisions: [] };
 const cur = () => MARKETS.find((x) => x.id === state.id);
 const levOptions = (m) => LEVERAGES.filter((l) => l <= m.maxLev);
 
@@ -234,7 +234,7 @@ function simulate(m, amount, lev) {
   const value = size - fee;
   const ltv = debt / value;
   const liqDrop = 1 - ltv / m.lltv; // the price may fall this much before Morpho can liquidate
-  const trig = SHIELD_TRIGGERS[state.shield >= 0 ? state.shield : 1];
+  const trig = SHIELD_TRIGGERS[state.shield >= 0 ? state.shield : SHIELD_DEFAULT];
   const shieldDrop = 1 - ltv / (m.lltv * trig); // the price may fall this much before the Shield acts
   return { size, fee, debt, value, ltv, liqDrop, liqPrice: m.price * (1 - liqDrop), shieldDrop, shieldPrice: m.price * (1 - shieldDrop) };
 }
@@ -434,10 +434,10 @@ async function paintCircuits() {
       <span class="circ__foot">${ids}</span>
     </div>
     <div class="glass circ">
-      <div class="circ__top"><span class="circ__name">Shield</span><span class="circ__tag">${d ? '#' + d.shieldCircuit + ' · ' : ''}72 gates</span></div>
-      <p>Asked on every rescue. A keeper may sell part of your stock only past your trigger, only at a fair price (within 1% of Chainlink, 3% near liquidation), and only to bring you back to 75% of the threshold.</p>
+      <div class="circ__top"><span class="circ__name">Shield</span><span class="circ__tag">${d ? '#' + d.shieldCircuit + ' · ' : ''}76 gates</span></div>
+      <p>Asked on every rescue. A keeper may sell part of your stock only past your trigger (a few % before Morpho liquidates), only at a fair price (within 1% of Chainlink, 3% near liquidation), and only to bring you back to 84% of the threshold.</p>
       <ul>
-        <li>Triggers <b>84% · 88% · 91% · 94%</b></li>
+        <li>Triggers <b>90.6% · 93.75% · 95.3% · 96.9%</b></li>
         <li>Keeper tip <b>0.5% of the debt repaid</b></li>
         <li>Morpho liquidation penalty <b>~7%</b></li>
       </ul>
