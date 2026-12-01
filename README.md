@@ -6,6 +6,18 @@ mainnet. This is Sirocco's entry to the X Layer TapeOut Accelerate hackathon.
 Pick the S&P 500, the Nasdaq 100, NVIDIA or Alphabet, choose 1.5x to 3x and deposit USDC.
 One transaction later you hold up to three times the stock, in your own Morpho position.
 
+## On X Layer mainnet
+
+| Contract | Address |
+|---|---|
+| SiroccoAmplify | [`0xa6e64266bF078434b13CcDc94b6c24000654A9C6`](https://www.oklink.com/xlayer/address/0xa6e64266bF078434b13CcDc94b6c24000654A9C6) |
+| SiroccoGuard | [`0xCeF14b6e2e8d571200e7ba51de521E5db10abE51`](https://www.oklink.com/xlayer/address/0xCeF14b6e2e8d571200e7ba51de521E5db10abE51) |
+| SiroccoOracle | [`0xB756B24Df61116139FD52E4DFadC7664C3725D33`](https://www.oklink.com/xlayer/address/0xB756B24Df61116139FD52E4DFadC7664C3725D33) |
+| TapeOut processor "Sirocco" | [`0xF85aC9B76E5053Ec092935FA3EADA6eB09b46578`](https://www.oklink.com/xlayer/address/0xF85aC9B76E5053Ec092935FA3EADA6eB09b46578) |
+| Circuit IDs | policy **1**, Shield **2**, breaker **3** |
+
+Deployed at block 77,385,412. The netlists on chain match `circuits/build/*.json` byte for byte (keccak checked), and the guard pins them together with the processor's implementation.
+
 ## How it works
 
 ```
