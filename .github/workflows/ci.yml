@@ -1,0 +1,20 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  circuits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        working-directory: circuits
+        run: node --test test/*.test.ts
+      - name: Netlists are up to date
+        working-directory: circuits
+        run: node src/build.ts && git diff --exit-code build
