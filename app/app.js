@@ -267,7 +267,8 @@ function fillDetails(m) {
   const live = state.live[m.id] || {};
   const row = (ic, k, v) => `<div class="row"><span class="row__ic">${ICONS[ic].svg}</span><span>${k}</span>${v}</div>`;
   const risk = `<span class="risk">${[1, 2, 3].map((i) => `<i class="${i <= m.risk ? 'on' : ''}"></i>`).join('')}</span><span class="risk__t">${RISK_T[m.risk]}</span>`;
-  const status = live.tripped ? '<b style="color:var(--down)">Paused by its breaker</b>'
+  const status = live.pinned === false ? '<b style="color:var(--down)">TapeOut processor changed: opens and Shield off</b>'
+    : live.tripped ? '<b style="color:var(--down)">Paused by its breaker</b>'
     : live.feedStatus === 1 ? '<b>Market closed · 2x max</b>' : '<b style="color:var(--up)">Open</b>';
   const left = [
     row('price', 'Price', `<b>${m.price ? fmtUsd(m.price) : '…'}</b>`),
@@ -313,6 +314,7 @@ function paintCta() {
   if (!state.amount || state.amount <= 0) { b.textContent = 'Enter an amount'; b.disabled = true; return; }
   if (state.user && state.amount > state.user.usdc) { b.textContent = 'Not enough USDC'; b.disabled = true; return; }
   if (live && s.debt > live.liquidity) { b.textContent = `Morpho has ${fmtBig(live.liquidity)} to lend here`; b.disabled = true; return; }
+  if (live?.pinned === false) { b.textContent = 'Paused: TapeOut processor changed'; b.disabled = true; return; }
   if (live?.tripped) { b.textContent = 'Paused by the breaker'; b.disabled = true; return; }
   b.textContent = `Amplify ${m.ticker} ${state.lev}x`;
   b.disabled = false;
