@@ -55,7 +55,8 @@ export const TOKENS = {
 export const LEVERAGES = [1.5, 2, 2.5, 3];
 export const levCode = (lev) => Math.round((lev - 1) * 2);
 
-// Shield triggers (32nds of the LLTV), as in circuits/src/rules.ts.
-export const SHIELD_TRIGGERS = [27 / 32, 28 / 32, 29 / 32, 30 / 32];
+// Shield triggers (64ths of the LLTV), as in circuits/src/rules.ts: close to liquidation on purpose.
+export const SHIELD_TRIGGERS = [58 / 64, 60 / 64, 61 / 64, 62 / 64];
+export const SHIELD_DEFAULT = 2; // 95.3%
 
 export const FEE = 0.001; // 0.10% of the size, on open and on close

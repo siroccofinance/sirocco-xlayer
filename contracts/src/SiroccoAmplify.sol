@@ -42,10 +42,11 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     uint256 public constant SHIELD_EMERGENCY_SLACK_BPS = 350;
     /// Leverage codes: leverage = 1 + code / 2.
     uint8 public constant MAX_LEV_CODE = 7;
-    /// Shield targets in 32nds of the LLTV, by depth (circuits/src/rules.ts SHIELD_TARGETS).
-    uint256 internal constant TARGET_0 = 24;
-    uint256 internal constant TARGET_1 = 22;
-    uint256 internal constant TARGET_2 = 20;
+    /// Shield targets in 64ths of the LLTV, by depth (circuits/src/rules.ts SHIELD_TARGETS):
+    /// 84.4%, 79.7%, 75%. Just enough room, not a fire sale.
+    uint256 internal constant TARGET_0 = 54;
+    uint256 internal constant TARGET_1 = 51;
+    uint256 internal constant TARGET_2 = 48;
 
     uint256 internal constant WAD = 1e18;
     uint256 internal constant ORACLE_SCALE = 1e36;
@@ -408,7 +409,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
     // Sirocco Shield
     // =============================================================================================
 
-    /// Turns the Shield on (trigger 0..3: from 84.4%, 87.5%, 90.6% or 93.8% of the LLTV) or off (255).
+    /// Turns the Shield on (trigger 0..3: from 90.6%, 93.75%, 95.3% or 96.9% of the LLTV) or off (255).
     function setShield(uint256 mi, uint8 trigger) external {
         _market(mi);
         _setShield(msg.sender, mi, trigger);
@@ -435,7 +436,7 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         if (!allow) revert ShieldRefused();
 
         // repay X so that (debt - X) / (value - X) = target LTV, then sell a bit more stock than X
-        uint256 target = m.params.lltv * (depth == 0 ? TARGET_0 : depth == 1 ? TARGET_1 : TARGET_2) / 32;
+        uint256 target = m.params.lltv * (depth == 0 ? TARGET_0 : depth == 1 ? TARGET_1 : TARGET_2) / 64;
         uint256 aim = value * target / WAD;
         if (debt <= aim) revert ShieldNoProgress();
         uint256 repay = (debt - aim) * WAD / (WAD - target);
@@ -605,12 +606,12 @@ contract SiroccoAmplify is IMorphoFlashLoanCallback {
         return uint8(r > cap ? cap : r);
     }
 
-    /// floor(debt / (value * lltv) * 32), capped at 31.
+    /// floor(debt / (value * lltv) * 64), capped at 63.
     function _floorRatio(uint256 debt, uint256 value, uint256 lltv) internal pure returns (uint8) {
         uint256 den = value * lltv / WAD;
-        if (den == 0) return debt == 0 ? 0 : 31;
-        uint256 r = debt * 32 / den;
-        return uint8(r > 31 ? 31 : r);
+        if (den == 0) return debt == 0 ? 0 : 63;
+        uint256 r = debt * 64 / den;
+        return uint8(r > 63 ? 63 : r);
     }
 
     function _lltvClass(uint256 lltv, uint256 i) internal pure returns (uint8) {
