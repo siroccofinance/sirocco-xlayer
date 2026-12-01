@@ -28,7 +28,7 @@ library XLayer {
 
     // ---- Uniswap v3 ----
     address internal constant SWAP_ROUTER = 0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA; // SwapRouter02
-    address internal constant QUOTER = 0x976183ac3d09840d243a88c0268badb3b3e3259f; // QuoterV2
+    address internal constant QUOTER = 0x976183AC3d09840D243A88c0268BADb3B3e3259f; // QuoterV2
     address internal constant POOL_WNVDAX = 0x2a2B11730C2b6d99a58034A869dd810D7300a7b2; // USDG/wNVDAx 0.05%
     address internal constant POOL_WTSLAX = 0x6A58944EEd3d2074E137Eb4e94b302FE4AF247a6; // USDC/wTSLAx 0.05%
     address internal constant POOL_WSPYX = 0x07c40850D14064D20eB0AfDEf9574675392f2c11; // USDG/wSPYx 0.05%
