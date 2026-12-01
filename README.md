@@ -72,7 +72,7 @@ The contract tests also replay vectors on the circuits taped out on the real Tap
   processor and the circuits.
 - `app/`: the Amplify front. It is static (no build), with a vendored viem bundle, and reads
   Chainlink, Morpho and Sirocco live.
-- `scripts/keeper.mjs`: beats the breakers and runs the Shield. Anyone can run one.
+- `scripts/keeper.mjs`: beats the breakers and runs the Shield. Anyone can run one. Ours runs on fly.io (`keeper/`, `fly deploy --config keeper/fly.toml`), wallet `0x0e98A4b4B020a738ec92b9983cCEFC0Bb668E8Ee`.
 - `deployments/xlayer.json`: mainnet addresses after deployment.
 
 ## Run it
