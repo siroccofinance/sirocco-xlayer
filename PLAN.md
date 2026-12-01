@@ -99,7 +99,11 @@ the circuit's verdict for every decision so the proof page can replay it with `e
 Target users: OKX Wallet users holding xStocks who want more exposure without selling, and
 stablecoin holders who want a leveraged stock position in one click, 24/7.
 
-## 5. Build plan
+## 5. Status (2026-12-01)
+
+Built: three circuits (exhaustively tested), three contracts with 50 fork tests on the real TapeOut factory, the app wired to mainnet with a browser end-to-end flow on a local fork (open 2x, Shield, close), the keeper. Deployment rehearsed on a mainnet fork: ~0.004 OKB and 0.12 BEM. Next: mainnet deployment.
+
+## 6. Build plan
 
 - `circuits/`: netlist builder, rule → circuit compiler (BDD), the three circuits, exhaustive tests
   against the rules, an on-chain sweep after tape-out.
