@@ -26,7 +26,7 @@ One transaction later you hold up to three times the stock, in your own Morpho p
 - **Closing** reverses the steps: flash USDC, repay, withdraw, sell, and you receive USDC or the
   stock itself. Exits never ask a circuit, so you can always leave.
 - **Sirocco Shield** (optional): when a position nears Morpho's liquidation threshold, a keeper
-  sells just enough stock to bring it back to 75% of the threshold. The keeper earns a 0.5% tip,
+  sells just enough stock to bring it back to 84% of the threshold. The keeper earns a 0.5% tip,
   against the ~7% penalty of a Morpho liquidation. The Shield circuit decides whether and how deep.
 
 | Market | Morpho LLTV | Max leverage | Route |
@@ -46,7 +46,7 @@ implementation and each netlist hash, and fails closed if either changes.
 | Circuit | Kind | Gates | Decides |
 |---|---|---|---|
 | `sirocco-leverage-policy` | combinational, 17 in / 4 out | 227 | Every open: the leverage cap per LLTV, distance to liquidation after the trade, price paid against Chainlink (stricter as leverage grows), 2x max while the stock market is closed, feeds, sequencer, breaker. Returns a reason when it refuses. |
-| `sirocco-shield` | combinational, 12 in / 3 out | 72 | Every keeper deleverage: the user's trigger, whether the pool's price is fair (1%, or 3% when liquidation is near), how deep to cut. |
+| `sirocco-shield` | combinational, 13 in / 3 out | 76 | Every keeper deleverage: the user's trigger, whether the pool's price is fair (1%, or 3% when liquidation is near), how deep to cut. |
 | `sirocco-market-breaker` | stateful, 4 latches | 81 | One state per market. Trips on a stale feed in session, a pool 3% from Chainlink (30-minute average), the sequencer down, or a dry Morpho market. Resets after 8 healthy beats 15 minutes apart, never by an admin. |
 
 The tests check each circuit against its rule on every possible input (131,072 for the policy).
