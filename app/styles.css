@@ -254,6 +254,8 @@ svg { display: block; }
   transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
 }
 .seg button:hover { color: var(--ink); }
+.seg button:disabled { opacity: .38; cursor: not-allowed; }
+.seg button:disabled:hover { color: var(--ink-2); }
 .seg button.is-on {
   color: var(--ink);
   background: linear-gradient(rgba(242, 180, 140, 0.32), rgba(194, 85, 45, 0.22));
