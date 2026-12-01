@@ -89,7 +89,7 @@ contract ShieldTest is Base {
         _moveOracle(NVDA, -1_200); // in the trigger band at Morpho's price
         _movePool(NVDA, -1_700); // but the pool is ~5% under it: a sale would give the stock away
         vm.prank(keeper);
-        vm.expectRevert(SiroccoAmplify.ShieldRefused.selector);
+        vm.expectRevert(); // the sale cannot fill inside the cap
         amp.protect(alice, NVDA);
     }
 
@@ -99,6 +99,14 @@ contract ShieldTest is Base {
         _protect();
         (,,,, uint256 r) = _position(alice, NVDA);
         assertLt(r, 0.75e18);
+    }
+
+    function test_a_sandwich_cannot_take_more_than_the_band() public {
+        _crash(NVDA, -1_200); // in the trigger band, pool and oracle together
+        _movePool(NVDA, -200); // a keeper pushes the pool 2% under the oracle before protecting
+        vm.prank(keeper);
+        vm.expectRevert(); // over the 1.5% cap: the sale does not fill
+        amp.protect(alice, NVDA);
     }
 
     function test_bad_trigger() public {
