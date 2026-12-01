@@ -151,6 +151,10 @@
               <p class="k">Leverage</p>
               <div class="seg seg--full" id="levSeg"></div>
             </div>
+            <div class="act__shield">
+              <p class="k">Sirocco Shield <button class="info" type="button" aria-label="About the Shield" data-tip="If the stock falls far, a keeper sells a little of it to repay part of your loan, before Morpho can liquidate you. It costs 0.5% of what it repays instead of ~7%."><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r=".85" fill="currentColor"/></svg></button></p>
+              <div class="seg seg--full" id="shieldSeg"><button type="button" data-v="-1">Off</button><button type="button" data-v="1" class="is-on">On</button></div>
+            </div>
             <div class="act__nums">
               <div><p class="k" id="expK">Exposure on $100</p><p class="v" id="expV">$200</p></div>
               <span class="vr"></span>
@@ -169,6 +173,11 @@
         <section class="block">
           <h4 class="block__h">About</h4>
           <p class="about swap" id="about"></p>
+        </section>
+
+        <section class="block">
+          <h4 class="block__h">TapeOut circuits</h4>
+          <div class="circuits" id="circuits"></div>
         </section>
 
         <section class="block">
