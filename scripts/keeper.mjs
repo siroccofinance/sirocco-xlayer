@@ -29,7 +29,7 @@ const GUARD = parseAbi([
   'function preview(uint256 market) view returns (bool tripped, uint8 state, uint8 f)',
   'function breakers(uint256 market) view returns (uint8 state, uint64 lastCounted)',
 ]);
-const TRIGGERS = [27 / 32, 28 / 32, 29 / 32, 30 / 32];
+const TRIGGERS = [58 / 64, 60 / 64, 61 / 64, 62 / 64];
 const BEAT = 15 * 60;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
