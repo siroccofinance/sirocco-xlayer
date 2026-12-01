@@ -43,6 +43,7 @@ interface IMorpho {
     function flashLoan(address token, uint256 assets, bytes calldata data) external;
     function accrueInterest(MarketParams memory marketParams) external;
 
+    function setAuthorization(address authorized, bool newIsAuthorized) external;
     function setAuthorizationWithSig(Authorization calldata authorization, Signature calldata signature) external;
     function isAuthorized(address authorizer, address authorized) external view returns (bool);
     function nonce(address authorizer) external view returns (uint256);
