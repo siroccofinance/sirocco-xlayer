@@ -1,14 +1,14 @@
 // Everything the app reads from and sends to X Layer.
 import {
   createPublicClient, createWalletClient, custom, http, fallback, defineChain,
-  parseAbi, encodePacked, formatUnits, parseUnits, getAddress, maxUint256,
+  parseAbi, encodePacked, formatUnits, parseUnits, getAddress, maxUint256, decodeEventLog,
   BaseError, ContractFunctionRevertedError, UserRejectedRequestError,
 } from './vendor/viem.js';
 import { ADDR, CHAIN_ID, EXPLORER, MARKETS, RPCS, TOKENS, levCode } from './config.js';
 
 // ---------- ABIs ----------
 const AMPLIFY = parseAbi([
-  'struct OpenParams { uint256 market; uint256 usdcIn; uint256 stockIn; uint8 lev; uint256 minStockOut; uint256 deadline; }',
+  'struct OpenParams { uint256 market; uint256 usdcIn; uint256 stockIn; uint8 lev; uint256 minStockOut; uint256 deadline; uint8 shield; }',
   'struct CloseParams { uint256 market; uint256 fractionBps; bool toStock; uint256 minOut; uint256 deadline; }',
   'struct Authorization { address authorizer; address authorized; bool isAuthorized; uint256 nonce; uint256 deadline; }',
   'struct Signature { uint8 v; bytes32 r; bytes32 s; }',
@@ -41,6 +41,9 @@ const GUARD = parseAbi([
   'function isTripped(uint256 market) view returns (bool)',
   'function beacon() view returns (address)',
   'function pinnedImplementation() view returns (address)',
+  'event PolicyDecision(uint256 indexed market, address indexed user, uint256 inputs, uint256 outputs)',
+  'event ShieldDecision(uint256 indexed market, address indexed user, uint256 inputs, uint256 outputs)',
+  'event Beat(uint256 indexed market, uint8 facts, uint8 state, bool tripped)',
   'function preview(uint256 market) view returns (bool tripped, uint8 state, uint8 f)',
   'error ProcessorUpgraded(address implementation)',
 ]);
@@ -323,14 +326,48 @@ async function send(req) {
   const hash = await wallet.client.writeContract({ ...request, gas: est * 3n / 2n + 300_000n });
   const rcpt = await pub.waitForTransactionReceipt({ hash });
   if (rcpt.status !== 'success') throw new Error('The transaction failed on chain.');
+  lastReceipt = rcpt;
   return hash;
+}
+
+let lastReceipt = null;
+
+/** What the circuits decided in the last transaction (policy, Shield, breaker beats), decoded. */
+export function lastDecisions() {
+  if (!lastReceipt || !deployment) return [];
+  const out = [];
+  for (const log of lastReceipt.logs) {
+    if (log.address.toLowerCase() !== deployment.guard.toLowerCase()) continue;
+    try {
+      const ev = decodeEventLog({ abi: GUARD, data: log.data, topics: log.topics });
+      out.push({ name: ev.eventName, ...ev.args, tx: lastReceipt.transactionHash });
+    } catch { /* not ours */ }
+  }
+  return out;
+}
+
+/** Decodes the policy circuit's input and output words (circuits/src/rules.ts layout). */
+export function decodePolicy(inputs, outputs) {
+  const x = Number(inputs), y = Number(outputs);
+  return {
+    lev: 1 + (x & 7) / 2, lltv: [62.5, 77, 86, 91.5][(x >> 3) & 3], ratio: ((x >> 5) & 15) / 16,
+    impact: ((x >> 9) & 15) / 10, feed: ['fresh', 'market closed', 'stale', 'invalid'][(x >> 13) & 3],
+    seqUp: !!((x >> 15) & 1), tripped: !!((x >> 16) & 1), allow: !!(y & 1), reason: (y >> 1) & 7,
+  };
+}
+
+/** The breaker's live facts for a market (what a beat now would see). */
+export async function breakerFacts(m) {
+  if (!deployment) return null;
+  const [tripped, state, f] = await pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'preview', args: [BigInt(m.index)] });
+  return { tripped, count: (state >> 1) & 7, stale: !!(f & 1), poolFar: !!(f & 2), seqDown: !!(f & 4), dry: !!(f & 8) };
 }
 
 /**
  * Opens (or adds to) a position: approve USDC if needed, authorize Sirocco on Morpho by signature
  * (folded into the open), then open. `step` reports progress to the UI.
  */
-export async function open(m, usdcAmount, lev, step = () => {}) {
+export async function open(m, usdcAmount, lev, shield = 0, step = () => {}) {
   if (!deployment) throw new Error('Sirocco is not deployed on this network yet.');
   const acct = wallet.account;
   const amount = parseUnits(String(usdcAmount), 6);
@@ -346,7 +383,7 @@ export async function open(m, usdcAmount, lev, step = () => {}) {
   const spendNet = spend - spend / 1000n;
   step('Quote');
   const q = await quoteBuy(m, spendNet);
-  const o = { market: BigInt(m.index), usdcIn: amount, stockIn: 0n, lev: levCode(lev), minStockOut: q * BigInt(Math.round((1 - SLIPPAGE) * 1e6)) / 1_000_000n, deadline: deadline() };
+  const o = { market: BigInt(m.index), usdcIn: amount, stockIn: 0n, lev: levCode(lev), minStockOut: q * BigInt(Math.round((1 - SLIPPAGE) * 1e6)) / 1_000_000n, deadline: deadline(), shield };
   if (user.authorized) {
     step('Open');
     return send({ address: deployment.amplify, abi: AMPLIFY, functionName: 'open', args: [o] });
@@ -384,7 +421,11 @@ export async function close(m, bps, toStock, pos, step = () => {}) {
   step('Quote');
   let minOut = 0n;
   const share = bps / 10_000;
-  if (!toStock && pos.collateral > 0) {
+  if (toStock && pos.collateral > 0) {
+    // the stock left after buying the debt back: collateral minus the debt at the oracle price, 3% slack
+    const left = pos.collateral * share - (pos.debt * share) / Math.max(1e-9, pos.value / pos.collateral);
+    if (left > 0) minOut = parseUnits((left * 0.97).toFixed(18), 18);
+  } else if (!toStock && pos.collateral > 0) {
     const stock = parseUnits((pos.collateral * share).toFixed(18), 18);
     const back = await quoteSell(m, stock);
     const debt = parseUnits((pos.debt * share).toFixed(6), 6);
