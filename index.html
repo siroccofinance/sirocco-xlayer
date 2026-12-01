@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sirocco App</title>
+  <link rel="icon" href="assets/sirocco-mark-terracotta.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+
+  <div class="shell">
+    <!-- Header, Spark layout: logo tile, nav group, wallet group -->
+    <header class="top">
+      <a class="tile logo" href="#" aria-label="Sirocco">
+        <img src="assets/sirocco-mark-terracotta.svg" alt="">
+      </a>
+      <nav class="tile nav" aria-label="Main">
+        <a class="pill is-on" href="#">
+          <img class="pill__ic" src="assets/icons/amplify.svg" alt="" width="20" height="20">
+          Amplify <span class="pill__tag">4x</span>
+        </a>
+        <a class="pill" href="#">
+          <img class="pill__ic" src="assets/icons/reserve.svg" alt="" width="20" height="20">
+          Reserve
+        </a>
+        <a class="pill" href="https://solclimb.sirocco.finance" target="_blank" rel="noopener">
+          <img class="pill__ic" src="assets/icons/climb.svg" alt="" width="20" height="20">
+          Climb
+        </a>
+        <a class="pill" href="#">
+          <img class="pill__ic" src="assets/icons/portfolio.svg" alt="" width="20" height="20">
+          Portfolio
+        </a>
+      </nav>
+      <div class="tile wallet">
+        <button class="sq sq--net" type="button" aria-label="Network: Solana" title="Solana"><span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="sol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sol)" d="M5.6 16.1a.6.6 0 0 1 .4-.2h14.2c.3 0 .4.3.2.5l-2 2a.6.6 0 0 1-.4.2H3.8c-.3 0-.4-.3-.2-.5zm0-10.6a.6.6 0 0 1 .4-.2h14.2c.3 0 .4.3.2.5l-2 2a.6.6 0 0 1-.4.2H3.8c-.3 0-.4-.3-.2-.5zm12.8 5.3a.6.6 0 0 0-.4-.2H3.8c-.3 0-.4.3-.2.5l2 2c.1.1.3.2.4.2h14.2c.3 0 .4-.3.2-.5z"/></svg></span>
+        </button>
+        <button class="btn btn--warm js-connect" type="button">Connect Wallet</button>
+        <div class="menu">
+          <button class="sq menu__btn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" id="menuBtn">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path class="mb1" d="M4 6h12"/><path class="mb2" d="M4 10h12"/><path class="mb3" d="M4 14h12"/></svg>
+          </button>
+          <div class="menu__panel" id="menuPanel" role="menu" hidden>
+            <div class="menu__group menu__group--products">
+              <p class="menu__h">Products</p>
+              <a role="menuitem" href="#"><img src="assets/icons/amplify.svg" alt="">Amplify<span>Up to 4x on stocks</span></a>
+              <a role="menuitem" href="#"><img src="assets/icons/reserve.svg" alt="">Reserve<span>Earn from lending</span></a>
+              <a role="menuitem" href="https://solclimb.sirocco.finance" target="_blank" rel="noopener"><img src="assets/icons/climb.svg" alt="">Climb<span>The one minute game</span></a>
+              <a role="menuitem" href="#"><img src="assets/icons/portfolio.svg" alt="">Portfolio<span>Your positions</span></a>
+            </div>
+            <div class="menu__group">
+              <p class="menu__h">Learn</p>
+              <a role="menuitem" href="#">How Sirocco works</a>
+              <a role="menuitem" href="#">Documentation</a>
+              <a role="menuitem" href="#">Risk disclosure</a>
+              <a role="menuitem" href="#">FAQ</a>
+            </div>
+            <div class="menu__group">
+              <p class="menu__h">Community</p>
+              <div class="menu__social">
+                <a role="menuitem" href="#" aria-label="X"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg></a>
+                <a role="menuitem" href="#" aria-label="Telegram"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M21.5 4.3 18.4 19c-.2 1-.9 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.4 12.9l-4.6-1.4c-1-.3-1-1 .2-1.5l18-6.9c.8-.3 1.6.2 1.5 1.2z"/></svg></a>
+                <a role="menuitem" href="https://github.com/siroccofinance" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.5-1.3.1-2.7 0 0 .9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .6 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a>
+              </div>
+            </div>
+            <div class="menu__foot">
+              <span class="menu__net"><i></i>Solana devnet</span>
+              <span><a href="#">Terms</a><a href="#">Privacy</a></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Title + stats strip -->
+    <div class="head">
+      <h1 class="head__title">Amplify<button class="info" type="button" aria-label="About Amplify" data-tip="Leverage on tokenized stocks, up to 4x, with no liquidation."><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r=".85" fill="currentColor"/></svg></button></h1>
+      <div class="stats">
+        <span class="stats__demo">Demo data</span>
+        <span class="stats__item">TVL: <b>$12.4M</b></span>
+        <span class="stats__item">Users: <b>1,248</b></span>
+        <span class="stats__item">Max exposure: <b>4x</b></span>
+        <span class="stats__item">Reserve liquidity: <b>$3.1M</b> USDC</span>
+        <a class="stats__out" href="#" aria-label="Open analytics"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M14 12v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
+    </div>
+
+    <div class="layout">
+      <!-- Left column: markets, Spark style -->
+      <aside class="side">
+        <p class="side__label">Markets <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5" r=".85" fill="currentColor"/></svg></p>
+        <div class="markets" id="markets" role="tablist" aria-label="Markets"></div>
+        <button class="side__more" type="button" aria-expanded="false" id="moreBtn">
+          Coming soon
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="soon" id="soon" hidden></div>
+      </aside>
+
+      <!-- Right column -->
+      <main class="main" id="main">
+        <!-- Spark style dark hero box -->
+        <section class="hero">
+          <svg class="hero__wind" id="wind" viewBox="0 0 1086 320" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"></svg>
+          <div class="hero__copy swap">
+            <h2 class="hero__title" id="heroTitle"></h2>
+            <div class="flow" id="flow"></div>
+            <p class="hero__text" id="heroText"></p>
+            <a class="hero__link" href="#">Learn more <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 10v2.5a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-7a.5.5 0 0 1 .5-.5H6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          </div>
+          <div class="hero__cta">
+            <button class="btn btn--warm btn--lg js-connect" type="button">Connect Wallet</button>
+            <a class="btn btn--dark btn--lg" href="#simulate">Try the simulator</a>
+          </div>
+        </section>
+
+        <!-- Sky style boxes -->
+        <div class="duo">
+          <section class="glass chart">
+            <div class="chart__top">
+              <div class="swap">
+                <p class="k" id="chartLabel">Price</p>
+                <p class="big"><span id="chartBig"></span><span class="chg" id="chartChg"></span></p>
+              </div>
+              <div class="chart__ctl">
+                <div class="seg" id="modeSeg">
+                  <button type="button" data-v="price" class="is-on">Price</button>
+                  <button type="button" data-v="amp">At 4x</button>
+                </div>
+                <div class="seg" id="rangeSeg">
+                  <button type="button" data-v="1W">1W</button>
+                  <button type="button" data-v="1M" class="is-on">1M</button>
+                  <button type="button" data-v="1Y">1Y</button>
+                  <button type="button" data-v="All">All</button>
+                </div>
+              </div>
+            </div>
+            <div class="plot" id="plot">
+              <svg id="plotSvg" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="tip" id="tip" hidden><b id="tipV"></b><span id="tipD"></span></div>
+            </div>
+          </section>
+
+          <section class="glass act" id="simulate">
+            <span class="badge" id="actBadge"></span>
+            <h3 class="act__title swap" id="actTitle"></h3>
+            <p class="act__text swap" id="actText"></p>
+            <div class="act__lev">
+              <p class="k">Leverage</p>
+              <div class="seg seg--full" id="levSeg">
+                <button type="button" data-v="1">1x</button>
+                <button type="button" data-v="2">2x</button>
+                <button type="button" data-v="3">3x</button>
+                <button type="button" data-v="4" class="is-on">4x</button>
+              </div>
+            </div>
+            <div class="act__nums">
+              <div><p class="k">Exposure on $1,000</p><p class="v" id="expV">$4,000</p></div>
+              <span class="vr"></span>
+              <div><p class="k">Max loss</p><p class="v" id="lossV">$1,000</p></div>
+            </div>
+            <button class="btn btn--deep btn--pill js-connect" type="button" id="actCta"></button>
+          </section>
+        </div>
+
+        <section class="block">
+          <h4 class="block__h">Details</h4>
+          <div class="details" id="details"></div>
+        </section>
+
+        <section class="block">
+          <h4 class="block__h">About</h4>
+          <p class="about swap" id="about"></p>
+        </section>
+
+        <section class="block">
+          <h4 class="block__h">Positions</h4>
+          <div class="cols"><span>Market</span><span>Leverage</span><span>Exposure</span><span>P&amp;L</span></div>
+          <div class="glass empty">
+            <span id="emptyIc"></span>
+            <div class="empty__t">
+              <p>No open positions yet</p>
+              <span>Connect your wallet to see and manage your positions.</span>
+            </div>
+            <button class="btn btn--warm empty__cta js-connect" type="button">Connect Wallet</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <span>© 2026 Sirocco. All rights reserved.</span>
+      <nav><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Risk Disclosure</a></nav>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
