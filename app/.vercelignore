@@ -1,0 +1,4 @@
+deployments/local.json
+e2e/
+lab/
+.vercel
