@@ -78,6 +78,22 @@ async function tick() {
   }
 }
 
-log(`keeper ${account.address} on ${rpc}`);
+log(`keeper ${account.address} on ${rpc}, amplify ${deployment.amplify}`);
+
+// a line every 30 minutes so the logs show it is alive, and a warning before gas runs out
+let lastHeartbeat = 0;
+async function heartbeat() {
+  if (Date.now() - lastHeartbeat < 30 * 60_000) return;
+  lastHeartbeat = Date.now();
+  const bal = await pub.getBalance({ address: account.address });
+  const okb = Number(bal) / 1e18;
+  log(`alive: ${users.size} Shield settings seen, block ${scanned}, ${okb.toFixed(5)} OKB${okb < 0.003 ? '  LOW GAS: top up the keeper' : ''}`);
+}
 if (args.includes('--once')) await tick();
-else for (;;) { await tick().catch((e) => log('tick failed', e.shortMessage || e.message)); await new Promise((r) => setTimeout(r, 60_000)); }
+else {
+  for (;;) {
+    await tick().catch((e) => log('tick failed', e.shortMessage || e.message));
+    await heartbeat().catch(() => {});
+    await new Promise((r) => setTimeout(r, 60_000));
+  }
+}
