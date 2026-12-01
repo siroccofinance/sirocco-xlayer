@@ -50,16 +50,20 @@ async def main():
         await pg.screenshot(path='/tmp/sirocco-shots/e2e-open.png', full_page=True)
         print('\n'.join(logs[-25:]))
         print('POSITIONS:', (await pg.inner_text('#positions'))[:400])
-        await pg.click('.pos [data-act="shield"]')
+        print('SHIELD AFTER OPEN:', await pg.evaluate("document.querySelector('.pos [data-act=shield]').value"))
+        print('CIRCUITS:', (await pg.inner_text('#circuits')).replace('\n', ' | ')[:500])
+        await pg.select_option('.pos [data-act="shield"]', '3')
         for i in range(30):
             t = await pg.inner_text('#toast') if await pg.is_visible('#toast') else ''
-            if 'Shield on' in t or 'refused' in t.lower(): break
+            if 'Shield on: a keeper' in t or 'refused' in t.lower(): break
             await pg.wait_for_timeout(1000)
         print('SHIELD TOAST:', t)
+        await pg.wait_for_timeout(4000)
+        await pg.check('.pos [data-stock]')
         await pg.click('.pos [data-act="close"]')
         for i in range(60):
             t = await pg.inner_text('#toast') if await pg.is_visible('#toast') else ''
-            if 'closed' in t or 'refused' in t.lower() or 'moved' in t: break
+            if 'closed' in t or 'refused' in t.lower() or 'moved' in t or 'contract' in t: break
             await pg.wait_for_timeout(1000)
         print('CLOSE TOAST:', t)
         await pg.wait_for_timeout(5000)
