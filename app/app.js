@@ -40,7 +40,7 @@ function coin(m, size, { lev = '' } = {}) {
 }
 
 // ---------- state ----------
-const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, live: {}, user: null, busy: false };
+const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, shield: 1, live: {}, user: null, busy: false, decisions: [] };
 const cur = () => MARKETS.find((x) => x.id === state.id);
 const levOptions = (m) => LEVERAGES.filter((l) => l <= m.maxLev);
 
@@ -234,8 +234,9 @@ function simulate(m, amount, lev) {
   const value = size - fee;
   const ltv = debt / value;
   const liqDrop = 1 - ltv / m.lltv; // the price may fall this much before Morpho can liquidate
-  const shieldDrop = 1 - ltv / (m.lltv * SHIELD_TRIGGERS[1]);
-  return { size, fee, debt, value, ltv, liqDrop, liqPrice: m.price * (1 - liqDrop), shieldDrop };
+  const trig = SHIELD_TRIGGERS[state.shield >= 0 ? state.shield : 1];
+  const shieldDrop = 1 - ltv / (m.lltv * trig); // the price may fall this much before the Shield acts
+  return { size, fee, debt, value, ltv, liqDrop, liqPrice: m.price * (1 - liqDrop), shieldDrop, shieldPrice: m.price * (1 - shieldDrop) };
 }
 
 function fillBoxes(m) {
@@ -252,15 +253,21 @@ function fillBoxes(m) {
   $('#actTitle').textContent = `Amplify ${m.name} up to ${max}x`;
   $('#actText').textContent = `Pick your leverage and deposit USDC. The extra exposure is borrowed from Morpho, and you can close at any time.`;
 
-  // leverage buttons for this market
-  const opts = levOptions(m);
-  if (!opts.includes(state.lev)) state.lev = opts.includes(2) ? 2 : opts[0];
-  $('#levSeg').innerHTML = opts.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}">${l}x</button>`).join('');
+  paintLevButtons(m);
 
   fillDetails(m);
   $('#about').textContent = m.about;
   const e = $('#emptyIc'); if (e && !e.firstChild) e.outerHTML = EMPTY;
   updateLev();
+}
+
+/** Leverage buttons for a market; above 2x they are off while the stock market is closed. */
+function paintLevButtons(m) {
+  const closed = state.live[m.id]?.feedStatus === 1;
+  const opts = levOptions(m);
+  const ok = (l) => !closed || l <= 2;
+  if (!opts.includes(state.lev) || !ok(state.lev)) state.lev = opts.includes(2) ? 2 : opts[0];
+  $('#levSeg').innerHTML = opts.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${ok(l) ? '' : 'disabled title="2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not"'}>${l}x</button>`).join('');
 }
 
 function fillDetails(m) {
@@ -293,11 +300,17 @@ function updateLev() {
   $('#expV').textContent = fmtUsd(s.size, 0);
   $('#expK').textContent = `Exposure on ${fmtUsd(state.amount || 0, 0)}`;
   $('#lossV').textContent = m.price ? `−${(s.liqDrop * 100).toFixed(0)}%` : '…';
-  $('#simLine').innerHTML = [
+  const lines = [
     `Borrowed from Morpho <b>${fmtUsd(s.debt, 0)}</b>`,
     `LTV <b>${(s.ltv * 100).toFixed(1)}%</b> of ${(m.lltv * 100).toFixed(1)}%`,
     `Fee <b>${fmtUsd(s.fee, 2)}</b>`,
-  ].join(' · ');
+  ];
+  if (m.price && state.lev > 1) {
+    lines.push(state.shield >= 0
+      ? `Shield acts at <b>${fmtUsd(s.shieldPrice)}</b> (−${(s.shieldDrop * 100).toFixed(0)}%), Morpho would liquidate at <b>${fmtUsd(s.liqPrice)}</b>`
+      : `No Shield: Morpho liquidates at <b>${fmtUsd(s.liqPrice)}</b> (−${(s.liqDrop * 100).toFixed(0)}%) with a ~7% penalty`);
+  }
+  $('#simLine').innerHTML = lines.join(' · ');
   const amp = document.querySelector('#modeSeg [data-v="amp"]');
   amp.textContent = `At ${state.lev}x`;
   paintCta();
@@ -345,9 +358,19 @@ function paintPositions() {
       <div><b style="color:${pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${fmtUsd(pnl)}</b><span>${fmtPct(pnlPct)}</span></div>
       <div class="pos__health"><i style="--w:${Math.min(100, health * 100).toFixed(0)}%;--c:${hc}"></i><span>${(health * 100).toFixed(0)}% of liquidation</span></div>
       <div class="pos__act">
-        <label class="pos__shield"><input type="checkbox" data-act="shield" ${p.shield ? 'checked' : ''}> Shield</label>
+        <label class="pos__shield">Shield <select class="pos__sel" data-act="shield" aria-label="Shield trigger">
+          <option value="255" ${!p.shield ? 'selected' : ''}>Off</option>
+          ${SHIELD_TRIGGERS.map((t, i) => `<option value="${i}" ${p.shield === i + 1 ? 'selected' : ''}>at ${(t * 100).toFixed(1)}%</option>`).join('')}
+        </select></label>
+        <label class="pos__stock" title="Receive ${m.ticker} instead of USDC"><input type="checkbox" data-stock> as ${m.ticker}</label>
         <button class="btn btn--dark pos__btn" data-act="close50">Close 50%</button>
         <button class="btn btn--warm pos__btn" data-act="close">Close</button>
+      </div>
+      <div class="pos__prices">
+        <span>Price now <b>${fmtUsd(m.price)}</b></span>
+        ${p.shield ? `<span>Shield acts at <b>${fmtUsd(m.price * health / SHIELD_TRIGGERS[p.shield - 1])}</b></span>` : '<span>Shield <b>off</b></span>'}
+        <span>Morpho liquidates at <b>${fmtUsd(m.price * health)}</b></span>
+        <span>Borrow rate <b>${(state.live[m.id]?.apy ?? 0).toFixed(2)}%</b></span>
       </div>
     </div>`;
   }).join('');
@@ -359,26 +382,79 @@ function paintPositions() {
 
 async function onPositionAction(e) {
   const t = e.target.closest('[data-act]'); if (!t || state.busy) return;
+  if (t.tagName === 'SELECT' && e.type !== 'change') return;
   const m = MARKETS.find((x) => x.id === t.closest('.pos').dataset.id);
   const p = state.user.positions[m.id];
   try {
     state.busy = true;
     if (t.dataset.act === 'shield') {
-      toast(t.checked ? 'Turning the Shield on…' : 'Turning the Shield off…', true);
-      const h = await chain.setShield(m, t.checked ? 1 : 255);
-      done('Shield ' + (t.checked ? 'on: a keeper deleverages from 87.5% of the liquidation threshold.' : 'off.'), h);
+      const v = Number(t.value);
+      toast(v === 255 ? 'Turning the Shield off…' : 'Setting the Shield…', true);
+      const h = await chain.setShield(m, v);
+      done(v === 255 ? 'Shield off.' : `Shield on: a keeper deleverages from ${(SHIELD_TRIGGERS[v] * 100).toFixed(1)}% of the liquidation threshold.`, h);
     } else {
       const bps = t.dataset.act === 'close50' ? 5000 : 10000;
-      const h = await chain.close(m, bps, false, p, (s) => toast(s + '…', true));
-      done(bps === 10000 ? `${m.ticker} position closed. The USDC is in your wallet.` : `Half of the ${m.ticker} position closed.`, h);
+      const toStock = !!t.closest('.pos').querySelector('[data-stock]')?.checked;
+      const h = await chain.close(m, bps, toStock, p, (s) => toast(s + '…', true));
+      const where = toStock ? `The ${m.ticker} left is in your wallet.` : 'The USDC is in your wallet.';
+      done(bps === 10000 ? `${m.ticker} position closed. ${where}` : `Half of the ${m.ticker} position closed. ${where}`, h);
     }
   } catch (err) {
-    if (t.dataset.act === 'shield') t.checked = !t.checked;
     toast(chain.explain(err));
   } finally {
     state.busy = false;
     refreshUser();
   }
+}
+
+// ---------- TapeOut circuits ----------
+const REASON_T = ['allowed', 'above the leverage cap', 'too close to liquidation', 'price too far above the oracle',
+  'oracle stale', 'sequencer down', 'breaker tripped', '2x max while closed'];
+
+async function paintCircuits() {
+  const m = cur();
+  const d = chain.deployment;
+  const live = state.live[m.id] || {};
+  let f = null;
+  try { f = await chain.breakerFacts(m); } catch { /* not deployed */ }
+  const yes = (b, good, bad) => `<b class="${b ? 'ok' : 'bad'}">${b ? good : bad}</b>`;
+  const ids = d ? `processor <a href="${chain.addrUrl(d.processor)}" target="_blank" rel="noopener">${d.processor.slice(0, 8)}…</a>` : 'taped out at deployment';
+  const last = state.decisions.find((x) => x.name === 'PolicyDecision');
+  const lp = last && chain.decodePolicy(last.inputs, last.outputs);
+  $('#circuits').innerHTML = `
+    <div class="glass circ">
+      <div class="circ__top"><span class="circ__name">Leverage policy</span><span class="circ__tag">${d ? '#' + d.policyCircuit + ' · ' : ''}227 gates</span></div>
+      <p>Asked on every open, after the trade, with the real numbers. If it says no, the whole transaction is undone.</p>
+      <ul>
+        <li>Max leverage here <b>${m.maxLev}x${live.feedStatus === 1 ? ' (2x now: market closed)' : ''}</b></li>
+        <li>Position after the trade <b>≤ 81% of the liquidation LTV</b></li>
+        <li>Price paid vs Chainlink <b>≤ 0.5% to 1%</b></li>
+        ${lp ? `<li>Your last open <b class="${lp.allow ? 'ok' : 'bad'}">${lp.lev}x, ${(lp.ratio * 100).toFixed(0)}% of liq., ${lp.impact.toFixed(1)}% → ${REASON_T[lp.reason]}</b></li>` : ''}
+      </ul>
+      <span class="circ__foot">${ids}</span>
+    </div>
+    <div class="glass circ">
+      <div class="circ__top"><span class="circ__name">Shield</span><span class="circ__tag">${d ? '#' + d.shieldCircuit + ' · ' : ''}72 gates</span></div>
+      <p>Asked on every rescue. A keeper may sell part of your stock only past your trigger, only at a fair price (within 1% of Chainlink, 3% near liquidation), and only to bring you back to 75% of the threshold.</p>
+      <ul>
+        <li>Triggers <b>84% · 88% · 91% · 94%</b></li>
+        <li>Keeper tip <b>0.5% of the debt repaid</b></li>
+        <li>Morpho liquidation penalty <b>~7%</b></li>
+      </ul>
+      <span class="circ__foot">Anyone can run the keeper: scripts/keeper.mjs</span>
+    </div>
+    <div class="glass circ">
+      <div class="circ__top"><span class="circ__name">${esc(m.ticker)} breaker</span><span class="circ__tag">${d ? '#' + d.breakerCircuit + ' · ' : ''}81 gates · 4 latches</span></div>
+      <p>A circuit with memory, one per market. It trips at once on trouble and pauses new leverage; it resets only after 8 healthy checks 15 minutes apart. Closing always works.</p>
+      ${f ? `<ul>
+        <li>State ${yes(!f.tripped, 'healthy', 'tripped, ' + f.count + '/8 healthy beats')}</li>
+        <li>Chainlink in session ${yes(!f.stale, 'fresh', 'stale')}</li>
+        <li>Pool vs Chainlink (30 min) ${yes(!f.poolFar, 'within 3%', 'more than 3% away')}</li>
+        <li>X Layer sequencer ${yes(!f.seqDown, 'up', 'down')}</li>
+        <li>Morpho USDC to lend ${yes(!f.dry, 'available', 'dry')}</li>
+      </ul>` : '<ul><li>Live facts <b>after deployment</b></li></ul>'}
+      <span class="circ__foot">Anyone can beat it: guard.poke(${m.index})</span>
+    </div>`;
 }
 
 // ---------- actions ----------
@@ -389,8 +465,11 @@ async function onCta() {
   const b = $('#actCta');
   try {
     state.busy = true; b.disabled = true;
-    const h = await chain.open(m, state.amount, state.lev, (s) => { b.textContent = s + '…'; });
-    done(`${m.ticker} amplified ${state.lev}x. Your position is on Morpho, in your name.`, h);
+    const shield = state.shield >= 0 ? state.shield + 1 : 255;
+    const h = await chain.open(m, state.amount, state.lev, shield, (s) => { b.textContent = s + '…'; });
+    state.decisions = chain.lastDecisions();
+    paintCircuits();
+    done(`${m.ticker} amplified ${state.lev}x${state.shield >= 0 ? ', Shield on' : ''}. Your position is on Morpho, in your name.`, h);
   } catch (err) {
     toast(chain.explain(err));
   } finally {
@@ -436,7 +515,9 @@ async function refreshMarkets() {
   paintMarketChanges();
   paintStats();
   fillDetails(cur());
+  paintLevButtons(cur());
   updateLev();
+  paintCircuits();
   drawChart(); // history is cached: this refreshes the header with the live price
 }
 
@@ -473,6 +554,7 @@ function select(id, animate) {
     main.classList.add('is-swapping');
     setTimeout(() => { fillBoxes(m); drawChart(); main.classList.remove('is-swapping'); swapping = false; }, 200);
   } else { fillBoxes(m); drawChart(); }
+  paintCircuits();
 }
 
 function seg(sel, key, after) {
@@ -480,7 +562,7 @@ function seg(sel, key, after) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     for (const x of el.children) x.classList.toggle('is-on', x === b);
-    state[key] = key === 'lev' ? +b.dataset.v : b.dataset.v;
+    state[key] = key === 'lev' || key === 'shield' ? +b.dataset.v : b.dataset.v;
     after();
   });
 }
@@ -527,10 +609,12 @@ hookPlot();
 seg('#modeSeg', 'mode', drawChart);
 seg('#rangeSeg', 'range', () => { plotData = []; drawChart(); });
 seg('#levSeg', 'lev', () => { updateLev(); if (state.mode === 'amp') drawChart(); });
+seg('#shieldSeg', 'shield', updateLev);
 $('#amount').addEventListener('input', (e) => { state.amount = Math.max(0, parseFloat(e.target.value) || 0); updateLev(); });
 $('#maxBtn').addEventListener('click', () => { if (state.user) { state.amount = Math.floor(state.user.usdc * 100) / 100; $('#amount').value = state.amount; updateLev(); } });
 $('#actCta').addEventListener('click', onCta);
 $('#positions').addEventListener('click', onPositionAction);
+$('#positions').addEventListener('change', onPositionAction);
 document.querySelectorAll('.js-connect').forEach((b) => b.id !== 'actCta' && b.addEventListener('click', () => {
   if (!chain.wallet.account) return connectWallet();
   if (b.closest('.wallet')) { chain.disconnect(); return; }

@@ -107,7 +107,8 @@ abstract contract Base is Test, Stack {
             stockIn: stockIn,
             lev: lev,
             minStockOut: 0,
-            deadline: block.timestamp + 1 hours
+            deadline: block.timestamp + 1 hours,
+            shield: 0
         });
     }
 
