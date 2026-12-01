@@ -59,7 +59,7 @@ penalty (about 7.4% of the repaid debt at 77% LLTV). Sirocco keeps positions far
 - opening is capped so the position starts at most at 80% of the LLTV (2.5x on a 77% market is
   60% LTV: the stock must fall about 22% before Morpho can liquidate);
 - **Sirocco Shield**: a user can let anyone deleverage their position when it gets close to the
-  LLTV. A keeper sells just enough stock to bring it back to the opening leverage, for a 0.5% tip
+  LLTV. A keeper acts at 90.6% to 96.9% of the threshold (the user picks; default 95.3%) and sells just enough stock to bring it back to 84% of it, for a 0.5% tip
   instead of Morpho's ~7% penalty. Whether a deleverage is allowed, and how far, is decided by a
   TapeOut circuit.
 
