@@ -8,9 +8,9 @@ import * as chain from './chain.js';
 
 const MARKETS = CONFIG.map((m) => ({ ...m, price: 0, chg: 0 }));
 const SOON = [
-  { ticker: 'AAPLx', text: 'A', bg: '#0b0b0c' },
+  { ticker: 'TSLAx', logo: 'tesla' },
+  { ticker: 'AAPLx', logo: 'apple' },
   { ticker: 'CRCLx', text: 'C', bg: '#2a6df4' },
-  { ticker: 'xBTC', text: '₿', bg: '#f7931a' },
 ];
 
 const $ = (s) => document.querySelector(s);
@@ -40,7 +40,7 @@ function coin(m, size, { lev = '' } = {}) {
 }
 
 // ---------- state ----------
-const state = { id: 'nvdax', mode: 'price', range: '1W', lev: 2, amount: 100, live: {}, user: null, busy: false };
+const state = { id: 'spyx', mode: 'price', range: '1W', lev: 2, amount: 100, live: {}, user: null, busy: false };
 const cur = () => MARKETS.find((x) => x.id === state.id);
 const levOptions = (m) => LEVERAGES.filter((l) => l <= m.maxLev);
 
@@ -535,7 +535,7 @@ document.querySelectorAll('.js-connect').forEach((b) => b.id !== 'actCta' && b.a
   document.getElementById('simulate').scrollIntoView({ behavior: 'smooth' });
 }));
 chain.onWallet(() => refreshUser());
-select(location.hash.slice(1) || 'nvdax', false);
+select(location.hash.slice(1) || 'spyx', false);
 addEventListener('hashchange', () => select(location.hash.slice(1), true));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawChart, 120); });
 
