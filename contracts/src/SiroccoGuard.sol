@@ -195,7 +195,15 @@ contract SiroccoGuard {
         bool open = oracle.sessionOpen(block.timestamp);
         uint8 status = oracle.feedStatus(market);
         bool stale = status >= oracle.STALE();
-        bool poolFar = open && status == oracle.FRESH() && oracle.poolDeviationBps(market) > POOL_FAR_BPS;
+        bool poolFar;
+        if (open && status == oracle.FRESH()) {
+            // a pool whose average cannot be read counts as far (it never blocks the beat itself)
+            try oracle.poolDeviationBps(market) returns (uint256 bps) {
+                poolFar = bps > POOL_FAR_BPS;
+            } catch {
+                poolFar = true;
+            }
+        }
         bool seqDown = !oracle.sequencerUp();
         bool dry = oracle.liquidity(market) < DRY_USDC;
         bool counts = block.timestamp >= breakers[market].lastCounted + BEAT_INTERVAL;
