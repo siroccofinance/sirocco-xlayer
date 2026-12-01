@@ -19,7 +19,7 @@ contract SiroccoGuard {
     // ---- circuit shapes (circuits/src/rules.ts) ----
     uint32 internal constant POLICY_IN = 17;
     uint32 internal constant POLICY_OUT = 4;
-    uint32 internal constant SHIELD_IN = 12;
+    uint32 internal constant SHIELD_IN = 13;
     uint32 internal constant SHIELD_OUT = 3;
     uint32 internal constant BREAKER_IN = 5;
     uint32 internal constant BREAKER_OUT = 2;
@@ -65,7 +65,7 @@ contract SiroccoGuard {
     }
 
     struct ShieldInput {
-        uint8 ratio; // LTV over LLTV, 32nds, rounded down, max 31
+        uint8 ratio; // LTV over LLTV, 64ths, rounded down, max 63
         uint8 trigger; // user trigger code 0..3
         uint8 dev; // |execution - oracle| in 0.5% steps, rounded up, max 7
         bool seqUp;
@@ -157,8 +157,8 @@ contract SiroccoGuard {
     // ---- 2. Shield -------------------------------------------------------------------------------
 
     function packShield(ShieldInput memory s) public pure returns (uint256 v) {
-        v = uint256(s.ratio & 31) | uint256(s.trigger & 3) << 5 | uint256(s.dev & 7) << 7 | (s.seqUp ? 1 << 10 : 0)
-            | (s.feedOk ? 1 << 11 : 0);
+        v = uint256(s.ratio & 63) | uint256(s.trigger & 3) << 6 | uint256(s.dev & 7) << 8 | (s.seqUp ? 1 << 11 : 0)
+            | (s.feedOk ? 1 << 12 : 0);
     }
 
     function shield(ShieldInput memory s) public view returns (bool allow, uint8 depth, uint256 inputs, uint256 out) {
