@@ -281,8 +281,16 @@ function fillBoxes(m) {
  * Leverage buttons: 1x (a plain buy), 2x, 3x. 3x is off where Morpho lends only 77%, and above 2x
  * is off while the stock market is closed.
  */
+/** The contract's session rule (SiroccoOracle.sessionOpen): closed Saturday 00:00 to Monday 01:00 UTC. */
+function sessionOpenNow() {
+  const d = new Date(), day = d.getUTCDay();
+  return !(day === 6 || day === 0 || (day === 1 && d.getUTCHours() < 1));
+}
+
 function paintLevButtons(m) {
-  const closed = state.live[m.id]?.feedStatus === 1;
+  // the oracle's answer once it is read; until then, the clock (same rule as the contract)
+  const fs = state.live[m.id]?.feedStatus;
+  const closed = fs == null ? !sessionOpenNow() : fs === 1;
   const why = (l) => l > m.maxLev ? NO_3X : closed && l > 2 ? '2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not' : '';
   if (why(state.lev)) state.lev = 2;
   $('#levSeg').innerHTML = LEVERAGES.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${why(l) ? `disabled title="${esc(why(l))}"` : ''}>${l}x</button>`).join('');
