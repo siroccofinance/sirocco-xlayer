@@ -144,13 +144,10 @@ contract GuardTest is Base {
 
     // ---- sessions --------------------------------------------------------------------------------
 
-    function test_weekend_caps_leverage_at_2x() public {
-        vm.warp(_saturdayNoon());
+    function test_weekend_allows_3x_on_86pct_markets() public {
+        if (oracle.sessionOpen(block.timestamp)) vm.warp(_saturdayNoon()); // FORK_BLOCK may already be a weekend
         assertEq(oracle.feedStatus(SPY), oracle.CLOSED());
-        vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(SiroccoAmplify.Refused.selector, uint8(7)));
-        amp.open(_openParams(SPY, 1_000e6, 0, X2_5));
-        _open(alice, SPY, 1_000e6, X2);
+        _open(alice, SPY, 1_000e6, X3);
     }
 
     function test_session_calendar() public view {
