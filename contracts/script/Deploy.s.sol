@@ -11,8 +11,8 @@ import {XLayer} from "./XLayer.sol";
 ///   forge script script/Deploy.s.sol --rpc-url xlayer --broadcast --private-key $(cat ~/.config/sirocco-xlayer/deployer.key)
 ///
 /// Needs ~0.05 OKB for gas and tape-outs and 0.1 BEM for a new processor. PROCESSOR=<address>
-/// reuses an existing processor (no BEM); its circuits are taped out again unless POLICY_ID,
-/// SHIELD_ID and BREAKER_ID are given. TREASURY defaults to the deployer.
+/// reuses an existing processor (no BEM); each circuit is taped out again unless its id is given
+/// (POLICY_ID, SHIELD_ID, BREAKER_ID). TREASURY defaults to the deployer.
 contract Deploy is Script, Stack {
     function run() external {
         require(block.chainid == XLayer.CHAIN_ID, "not X Layer");
@@ -28,7 +28,10 @@ contract Deploy is Script, Stack {
         ids[0] = vm.envOr("POLICY_ID", uint256(0));
         ids[1] = vm.envOr("SHIELD_ID", uint256(0));
         ids[2] = vm.envOr("BREAKER_ID", uint256(0));
-        if (ids[0] == 0 || ids[1] == 0 || ids[2] == 0) (ids, hashes) = _tapeoutAll(p);
+        // a circuit whose id is not given is taped out (again) on the processor
+        if (ids[0] == 0) (ids[0], hashes[0]) = _tapeout(p, POLICY);
+        if (ids[1] == 0) (ids[1], hashes[1]) = _tapeout(p, SHIELD);
+        if (ids[2] == 0) (ids[2], hashes[2]) = _tapeout(p, BREAKER);
 
         Deployed memory d = _deploy(p, ids, hashes, treasury);
         vm.stopBroadcast();

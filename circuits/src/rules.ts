@@ -52,13 +52,11 @@ export const REASON = {
   FEED: 4, // oracle stale or invalid
   SEQUENCER: 5,
   BREAKER: 6,
-  CLOSED: 7, // above the cap that applies while the stock market is closed
+  CLOSED: 7, // reserved (the first circuit capped weekends at 2x; 3x is allowed since)
 } as const;
 
 /** Highest leverage code per LLTV class: 2x, 2.5x, 3x, 3x. */
 export const LEV_CAP = [2, 3, 4, 4] as const;
-/** Highest leverage code while the stock market is closed: 2x. */
-export const CLOSED_LEV_CAP = 2;
 /** Highest LTV over LLTV after an open, in sixteenths: 13/16 = 81.25%. */
 export const MAX_OPEN_RATIO = 13;
 /** Highest execution premium over Chainlink by leverage code, in 0.1% steps. */
@@ -73,7 +71,6 @@ export function policyRule(p: PolicyInput): { allow: number; reason: number } {
   if (p.feed >= FEED.STALE) return deny(REASON.FEED);
   const closed = p.feed === FEED.CLOSED;
   if (p.lev > LEV_CAP[p.lltv]) return deny(REASON.LEVERAGE);
-  if (closed && p.lev > CLOSED_LEV_CAP) return deny(REASON.CLOSED);
   if (p.ratio > MAX_OPEN_RATIO) return deny(REASON.RATIO);
   const maxImpact = MAX_IMPACT[p.lev] + (closed ? CLOSED_IMPACT_BONUS : 0);
   if (p.impact > maxImpact) return deny(REASON.IMPACT);
