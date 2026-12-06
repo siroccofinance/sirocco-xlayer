@@ -277,9 +277,21 @@ function fillBoxes(m) {
   updateLev();
 }
 
-/** Leverage buttons: 1x (a plain buy), 2x, 3x. 3x is off where Morpho lends only 77%. */
+/**
+ * Leverage buttons: 1x (a plain buy), 2x, 3x. 3x is off where Morpho lends only 77%, and above 2x
+ * is off while the stock market is closed.
+ */
+/** The contract's session rule (SiroccoOracle.sessionOpen): closed Saturday 00:00 to Monday 01:00 UTC. */
+function sessionOpenNow() {
+  const d = new Date(), day = d.getUTCDay();
+  return !(day === 6 || day === 0 || (day === 1 && d.getUTCHours() < 1));
+}
+
 function paintLevButtons(m) {
-  const why = (l) => l > m.maxLev ? NO_3X : '';
+  // the oracle's answer once it is read; until then, the clock (same rule as the contract)
+  const fs = state.live[m.id]?.feedStatus;
+  const closed = fs == null ? !sessionOpenNow() : fs === 1;
+  const why = (l) => l > m.maxLev ? NO_3X : closed && l > 2 ? '2x max while the US stock market is closed: Chainlink\'s price rests, the pools do not' : '';
   if (why(state.lev)) state.lev = 2;
   $('#levSeg').innerHTML = LEVERAGES.map((l) => `<button type="button" data-v="${l}" class="${l === state.lev ? 'is-on' : ''}" ${why(l) ? `disabled title="${esc(why(l))}"` : ''}>${l}x</button>`).join('');
 }
@@ -299,7 +311,7 @@ function fillDetails(m) {
   const risk = `<span class="risk">${[1, 2, 3].map((i) => `<i class="${i <= m.risk ? 'on' : ''}"></i>`).join('')}</span><span class="risk__t">${RISK_T[m.risk]}</span>`;
   const status = live.pinned === false ? '<b style="color:var(--down)">TapeOut processor changed: opens and Shield off</b>'
     : live.tripped ? '<b style="color:var(--down)">Paused by its breaker</b>'
-    : live.feedStatus === 1 ? '<b>Open · stock market closed</b>' : '<b style="color:var(--up)">Open</b>';
+    : live.feedStatus === 1 ? '<b>Market closed · 2x max</b>' : '<b style="color:var(--up)">Open</b>';
   const left = [
     row('price', 'Price', `<b>${m.price ? fmtUsd(m.price) : '…'}</b>`),
     row('exposure', 'Max exposure', `<b>${m.maxLev}x</b>`),
@@ -312,7 +324,7 @@ function fillDetails(m) {
     row('liquidation', 'Shield', '<b>Deleverages before Morpho liquidates</b>'),
     row('reserve', 'Borrowable on Morpho', `<b>${live.liquidity != null ? fmtBig(live.liquidity) + ' USDC' : '…'}</b>`),
     row('reserve', 'Borrow rate', `<b>${live.apy != null ? live.apy.toFixed(2) + '% APY' : '…'}</b>`),
-    row('trading', 'Trading', '<b>24/7</b>'),
+    row('trading', 'Trading', '<b>24/7, 2x max on weekends</b>'),
   ];
   $('#details').innerHTML = `<div>${left.join('')}</div><div>${right.join('')}</div>`;
 }
@@ -463,7 +475,7 @@ async function onPositionAction(e) {
 
 // ---------- TapeOut circuits ----------
 const REASON_T = ['allowed', 'above the leverage cap', 'too close to liquidation', 'price too far above the oracle',
-  'oracle stale', 'sequencer down', 'breaker tripped', 'market closed'];
+  'oracle stale', 'sequencer down', 'breaker tripped', '2x max while closed'];
 
 async function paintCircuits() {
   const m = cur();
@@ -477,10 +489,10 @@ async function paintCircuits() {
   const lp = last && chain.decodePolicy(last.inputs, last.outputs);
   $('#circuits').innerHTML = `
     <div class="glass circ">
-      <div class="circ__top"><span class="circ__name">Leverage policy</span><span class="circ__tag">${d ? '#' + d.policyCircuit + ' · ' : ''}253 gates</span></div>
+      <div class="circ__top"><span class="circ__name">Leverage policy</span><span class="circ__tag">${d ? '#' + d.policyCircuit + ' · ' : ''}227 gates</span></div>
       <p>Asked on every open, after the trade, with the real numbers. If it says no, the whole transaction is undone.</p>
       <ul>
-        <li>Max leverage here <b>${m.maxLev}x, weekends too</b></li>
+        <li>Max leverage here <b>${m.maxLev}x${live.feedStatus === 1 ? ' (2x now: market closed)' : ''}</b></li>
         <li>Position after the trade <b>≤ 81% of the liquidation LTV</b></li>
         <li>Price paid vs Chainlink <b>≤ 0.5% to 1%</b></li>
         ${lp ? `<li>Your last open <b class="${lp.allow ? 'ok' : 'bad'}">${lp.lev}x, ${(lp.ratio * 100).toFixed(0)}% of liq., ${lp.impact.toFixed(1)}% → ${REASON_T[lp.reason]}</b></li>` : ''}
