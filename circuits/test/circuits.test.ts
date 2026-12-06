@@ -128,9 +128,12 @@ test("policy: the price-impact limit tightens with leverage", () => {
   assert.equal(ask({ lev: 3, impact: 7 }).reason, REASON.IMPACT);
 });
 
-test("policy: while the stock market is closed, 2x at most and a wider impact band", () => {
+test("policy: while the stock market is closed, the same caps and a wider impact band", () => {
   assert.equal(ask({ feed: FEED.CLOSED, lev: 2, impact: 13 }).allow, 1);
-  assert.equal(ask({ feed: FEED.CLOSED, lev: 3, ratio: 8 }).reason, REASON.CLOSED);
+  assert.equal(ask({ feed: FEED.CLOSED, lev: 4, lltv: 2, ratio: 12, impact: 10 }).allow, 1);
+  assert.equal(ask({ feed: FEED.CLOSED, lev: 4, lltv: 2, impact: 11 }).reason, REASON.IMPACT);
+  assert.equal(ask({ feed: FEED.CLOSED, lev: 4, lltv: 1 }).reason, REASON.LEVERAGE);
+  assert.equal(ask({ feed: FEED.CLOSED, lev: 4, lltv: 2, ratio: 14 }).reason, REASON.RATIO);
 });
 
 test("policy: broken feed, sequencer down and a tripped breaker refuse, in that order of priority", () => {

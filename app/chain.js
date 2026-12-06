@@ -305,7 +305,7 @@ const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 20 * 60);
 const REASONS = [
   '', 'Above this market\'s leverage cap', 'Too close to Morpho\'s liquidation threshold',
   'The price on the pool is too far above the oracle right now', 'The oracle is stale',
-  'X Layer\'s sequencer is down', 'This market is paused by its breaker', 'Max 2x while the stock market is closed',
+  'X Layer\'s sequencer is down', 'This market is paused by its breaker', 'Refused while the stock market is closed',
 ];
 
 /** A readable message for a failed call. */
