@@ -13,13 +13,13 @@ later you hold two or three times the stock, in your own Morpho position.
 
 | Contract | Address |
 |---|---|
-| SiroccoAmplify | [`0x27F24c16dF96bD7eaa4540a25Ec52bcf82DE2eAC`](https://www.oklink.com/xlayer/address/0x27F24c16dF96bD7eaa4540a25Ec52bcf82DE2eAC) |
-| SiroccoGuard | [`0x62eC1b6B18171042E0E2ee923Fa5Aba06052d576`](https://www.oklink.com/xlayer/address/0x62eC1b6B18171042E0E2ee923Fa5Aba06052d576) |
-| SiroccoOracle | [`0x0bd5794cAF2b883A4eedC1e5449303E3EFC0b6EB`](https://www.oklink.com/xlayer/address/0x0bd5794cAF2b883A4eedC1e5449303E3EFC0b6EB) |
+| SiroccoAmplify | [`0xa6e64266bF078434b13CcDc94b6c24000654A9C6`](https://www.oklink.com/xlayer/address/0xa6e64266bF078434b13CcDc94b6c24000654A9C6) |
+| SiroccoGuard | [`0xCeF14b6e2e8d571200e7ba51de521E5db10abE51`](https://www.oklink.com/xlayer/address/0xCeF14b6e2e8d571200e7ba51de521E5db10abE51) |
+| SiroccoOracle | [`0xB756B24Df61116139FD52E4DFadC7664C3725D33`](https://www.oklink.com/xlayer/address/0xB756B24Df61116139FD52E4DFadC7664C3725D33) |
 | TapeOut processor "Sirocco" | [`0xF85aC9B76E5053Ec092935FA3EADA6eB09b46578`](https://www.oklink.com/xlayer/address/0xF85aC9B76E5053Ec092935FA3EADA6eB09b46578) |
-| Circuit IDs | policy **4**, Shield **2**, breaker **3** |
+| Circuit IDs | policy **1**, Shield **2**, breaker **3** |
 
-Deployed at block 77,780,874 (policy circuit #1 of the first deployment, at block 77,385,412, capped weekends at 2x; #4 allows 3x). The netlists on chain match `circuits/build/*.json` byte for byte (keccak checked), and the guard pins them together with the processor's implementation.
+Deployed at block 77,385,412. The netlists on chain match `circuits/build/*.json` byte for byte (keccak checked), and the guard pins them together with the processor's implementation.
 
 ## How it works
 
@@ -63,7 +63,7 @@ implementation and each netlist hash, and fails closed if either changes.
 
 | Circuit | Kind | Gates | Decides |
 |---|---|---|---|
-| `sirocco-leverage-policy` | combinational, 17 in / 4 out | 253 | Every open: the leverage cap per LLTV, distance to liquidation after the trade, price paid against Chainlink (stricter as leverage grows), a wider price band while the stock market is closed, feeds, sequencer, breaker. Returns a reason when it refuses. |
+| `sirocco-leverage-policy` | combinational, 17 in / 4 out | 227 | Every open: the leverage cap per LLTV, distance to liquidation after the trade, price paid against Chainlink (stricter as leverage grows), 2x max while the stock market is closed, feeds, sequencer, breaker. Returns a reason when it refuses. |
 | `sirocco-shield` | combinational, 13 in / 3 out | 76 | Every keeper deleverage: the user's trigger, whether the pool's price is fair (1%, or 3% when liquidation is near), how deep to cut. |
 | `sirocco-market-breaker` | stateful, 4 latches | 81 | One state per market. Trips on a stale feed in session, a pool 3% from Chainlink (30-minute average), the sequencer down, or a dry Morpho market. Resets after 8 healthy beats 15 minutes apart, never by an admin. |
 
@@ -110,9 +110,8 @@ Borrowable liquidity is what limits position sizes today, and lenders earn the b
   81.25% of it, and the Shield helps only if you turn it on and a keeper is running.
 - Leverage multiplies losses: at 2x, a 10% drop in the stock costs 20% of your deposit, plus the
   borrow rate.
-- Chainlink's equity feeds rest on weekends while the pools trade, and Morpho's oracle reads
-  them. A position opened on Saturday is measured at Friday's price until Monday; a gap on
-  Monday's open can push it toward liquidation. 3x on the S&P 500 and the Nasdaq starts 22% away.
+- Chainlink's equity feeds rest on weekends while the pools trade, so the circuits cap new
+  positions at 2x then.
 - Tokenized stocks, Uniswap pools, Morpho, Chainlink and TapeOut are third-party protocols.
 
 MIT licensed.
