@@ -11,6 +11,10 @@ later you hold two or three times the stock, in your own Morpho position.
 
 **App: https://app.sirocco.finance**
 
+The same app is also **hosted on chain with TapeOut DeWEB**, in the container of our policy circuit:
+[1-2-467.tapekit.org](https://1-2-467.tapekit.org/) (`tape://1.2.467.tape`), uploaded by
+[scripts/deweb-publish.mjs](scripts/deweb-publish.mjs).
+
 | Contract | Address |
 |---|---|
 | SiroccoAmplify | [`0xa6e64266bF078434b13CcDc94b6c24000654A9C6`](https://www.oklink.com/xlayer/address/0xa6e64266bF078434b13CcDc94b6c24000654A9C6) |
