@@ -670,11 +670,27 @@ function toast(msg, sticky = false) {
   const t = $('#toast'); t.innerHTML = esc(msg); t.hidden = false;
   clearTimeout(toastT); if (!sticky) toastT = setTimeout(() => { t.hidden = true; }, 5200);
 }
+/**
+ * The transaction is confirmed, but OKLink indexes X Layer about 30 seconds later and shows
+ * "not found" until then: the link appears once it will work.
+ */
+const OKLINK_LAG = 30;
+let doneT;
 function done(msg, hash) {
   const t = $('#toast');
-  t.innerHTML = `${esc(msg)} <a href="${chain.txUrl(hash)}" target="_blank" rel="noopener">View on OKLink</a>`;
+  t.innerHTML = `${esc(msg)} <span class="toast__link">OKLink link in <b>${OKLINK_LAG}</b> s</span>`;
   t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 9000);
+  clearTimeout(toastT); clearInterval(doneT);
+  const ready = Date.now() + OKLINK_LAG * 1000;
+  doneT = setInterval(() => {
+    const left = Math.ceil((ready - Date.now()) / 1000);
+    const link = t.querySelector('.toast__link');
+    if (!link) return clearInterval(doneT); // another message replaced this one
+    if (left > 0) { link.querySelector('b').textContent = left; return; }
+    clearInterval(doneT);
+    link.outerHTML = `<a href="${chain.txUrl(hash)}" target="_blank" rel="noopener">View on OKLink</a>`;
+    toastT = setTimeout(() => { t.hidden = true; }, 12000);
+  }, 1000);
 }
 
 // ---------- menu ----------

@@ -474,6 +474,7 @@ svg { display: block; }
 .pos__shield { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; margin-right: 4px; }
 .pos__shield input { accent-color: var(--terra); width: 15px; height: 15px; }
 .toast a { color: #f6cf9a; text-decoration: underline; margin-left: 6px; }
+.toast__link { margin-left: 6px; opacity: .7; white-space: nowrap; }
 .toast { max-width: min(560px, calc(100% - 32px)); }
 
 @media (max-width: 980px) {
