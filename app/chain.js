@@ -116,67 +116,95 @@ const usd6 = (v) => Number(formatUnits(v, 6));
 const wad = (v) => Number(formatUnits(v, 18));
 
 // ---------- markets ----------
-/** Live facts for every market: price, change, borrowable USDC, borrow APY, status, stats. */
-export async function readMarkets() {
+/**
+ * Live facts for every market: price, change, borrowable USDC, borrow APY, status, stats.
+ *
+ * Everything independent is read at once (viem folds concurrent reads into a few multicalls), so a
+ * refresh is a handful of round trips. `onFast` receives every fact but the 24h change as soon as
+ * they are in; the change (a search over the feed's rounds) follows in the returned value.
+ */
+export async function readMarkets(onFast) {
+  const read = (address, abi, functionName, args) => pub.readContract({ address, abi, functionName, args });
   // the guard fails closed if TapeOut's processor is upgraded: opens and the Shield stop, closes work
-  let pinned = true;
-  if (deployment) {
-    try {
-      const [beacon, want] = await Promise.all([
-        pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'beacon' }),
-        pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'pinnedImplementation' }),
-      ]);
-      const impl = await pub.readContract({ address: beacon, abi: parseAbi(['function implementation() view returns (address)']), functionName: 'implementation' });
-      pinned = impl.toLowerCase() === want.toLowerCase();
-    } catch { /* keep the optimistic default */ }
-  }
-  const out = await Promise.all(MARKETS.map(async (m) => {
-    const [latest, mk, mp] = await Promise.all([
-      pub.readContract({ address: m.feed, abi: FEED, functionName: 'latestRoundData' }),
-      pub.readContract({ address: ADDR.morpho, abi: MORPHO, functionName: 'market', args: [m.morphoId] }),
-      pub.readContract({ address: ADDR.morpho, abi: MORPHO, functionName: 'idToMarketParams', args: [m.morphoId] }),
+  const pinnedP = deployment
+    ? Promise.all([read(deployment.guard, GUARD, 'beacon'), read(deployment.guard, GUARD, 'pinnedImplementation')])
+      .then(async ([beacon, want]) => {
+        const impl = await read(beacon, parseAbi(['function implementation() view returns (address)']), 'implementation');
+        return impl.toLowerCase() === want.toLowerCase();
+      })
+      .catch(() => true) // keep the optimistic default
+    : Promise.resolve(true);
+
+  const fast = await Promise.all(MARKETS.map(async (m) => {
+    const i = BigInt(m.index);
+    const [latest, mk, mp, tripped, stats, feedStatus] = await Promise.all([
+      read(m.feed, FEED, 'latestRoundData'),
+      read(ADDR.morpho, MORPHO, 'market', [m.morphoId]),
+      read(ADDR.morpho, MORPHO, 'idToMarketParams', [m.morphoId]),
+      deployment ? read(deployment.guard, GUARD, 'isTripped', [i]).catch(() => false) : false,
+      deployment ? read(deployment.amplify, AMPLIFY, 'stats', [i]).catch(() => null) : null,
+      deployment ? read(deployment.oracle, ORACLE, 'feedStatus', [i]).catch(() => null) : null,
     ]);
-    const price = Number(latest[1]) / 1e8;
-    const updatedAt = Number(latest[3]);
-    // a day ago: about 1,300 rounds in session, fewer on weekends; search a little
-    const dayAgo = await roundNear(m.feed, latest[0], updatedAt - 86_400);
-    const chg = dayAgo ? (price / dayAgo - 1) * 100 : 0;
     let apy = 0;
     try {
-      const rate = await pub.readContract({ address: mp.irm, abi: IRM, functionName: 'borrowRateView', args: [mp, mk] });
+      const rate = await read(mp.irm, IRM, 'borrowRateView', [mp, mk]);
       apy = (Math.exp(Number(rate) / 1e18 * 31_536_000) - 1) * 100;
     } catch { /* an IRM without a view */ }
-    const liquidity = usd6(mk.totalSupplyAssets - mk.totalBorrowAssets);
-    let tripped = false, stats = null, feedStatus = null;
-    if (deployment) {
-      [tripped, stats, feedStatus] = await Promise.all([
-        pub.readContract({ address: deployment.guard, abi: GUARD, functionName: 'isTripped', args: [BigInt(m.index)] }).catch(() => false),
-        pub.readContract({ address: deployment.amplify, abi: AMPLIFY, functionName: 'stats', args: [BigInt(m.index)] }).catch(() => null),
-        pub.readContract({ address: deployment.oracle, abi: ORACLE, functionName: 'feedStatus', args: [BigInt(m.index)] }).catch(() => null),
-      ]);
-    }
     return {
-      id: m.id, price, chg, updatedAt, liquidity, apy, tripped, feedStatus, pinned,
-      supplied: usd6(mk.totalSupplyAssets), borrowed: usd6(mk.totalBorrowAssets),
-      stats: stats && { volume: usd6(stats[0]), opens: Number(stats[1]), closes: Number(stats[2]), shields: Number(stats[3]), users: Number(stats[4]) },
+      latest,
+      live: {
+        id: m.id, price: Number(latest[1]) / 1e8, chg: null, updatedAt: Number(latest[3]),
+        liquidity: usd6(mk.totalSupplyAssets - mk.totalBorrowAssets), apy, tripped, feedStatus, pinned: true,
+        supplied: usd6(mk.totalSupplyAssets), borrowed: usd6(mk.totalBorrowAssets),
+        stats: stats && { volume: usd6(stats[0]), opens: Number(stats[1]), closes: Number(stats[2]), shields: Number(stats[3]), users: Number(stats[4]) },
+      },
     };
   }));
-  return Object.fromEntries(out.map((x) => [x.id, x]));
+  const pinned = await pinnedP;
+  for (const f of fast) f.live.pinned = pinned;
+  const map = () => Object.fromEntries(fast.map((f) => [f.live.id, f.live]));
+  if (onFast) { try { onFast(map()); } catch { /* painting must not stop the read */ } }
+
+  // a day ago, for every market at once
+  await Promise.all(MARKETS.map(async (m, k) => {
+    const { latest, live } = fast[k];
+    const dayAgo = await roundNear(m.feed, latest[0], live.updatedAt - 86_400).catch(() => null);
+    live.chg = dayAgo ? (live.price / dayAgo - 1) * 100 : 0;
+  }));
+  return map();
 }
 
-/** The feed's answer closest to time t (rounds of one phase are numbered without gaps). */
+/**
+ * The first answer at or after time t. Rounds of one phase are numbered without gaps, so a 32-way
+ * search (32 rounds read in parallel per step) narrows ~260,000 rounds to one in four steps.
+ */
 async function roundNear(feed, latestId, t) {
   const phase = latestId >> 64n;
-  const last = latestId & ((1n << 64n) - 1n);
-  let lo = 1n, hi = last;
-  for (let k = 0; k < 18 && lo < hi; k++) {
-    const mid = (lo + hi) / 2n;
-    const r = await pub.readContract({ address: feed, abi: FEED, functionName: 'getRoundData', args: [(phase << 64n) | mid] }).catch(() => null);
-    if (!r) { lo = mid + 1n; continue; }
-    if (Number(r[3]) < t) lo = mid + 1n; else hi = mid;
+  const at = (id) => pub.readContract({ address: feed, abi: FEED, functionName: 'getRoundData', args: [(phase << 64n) | id] })
+    .then((r) => ({ id, t: Number(r[3]), v: Number(r[1]) / 1e8 }), () => null);
+  let lo = 1n, hi = latestId & ((1n << 64n) - 1n); // the answer is in [lo, hi]
+  let best = null;
+  for (let step = 0; step < 6 && lo < hi; step++) {
+    const span = hi - lo;
+    const n = span < 32n ? Number(span) + 1 : 32;
+    const ids = [...new Set(Array.from({ length: n }, (_, j) => lo + (span * BigInt(j)) / BigInt(n - 1)))];
+    const rows = (await Promise.all(ids.map(at))).filter(Boolean);
+    if (!rows.length) return null;
+    // the last probe before t and the first at or after it bound the answer
+    let below = null, above = null;
+    for (const r of rows) {
+      if (r.t < t) below = r;
+      else if (!above) above = r;
+    }
+    if (above) best = above;
+    const nlo = below ? below.id + 1n : lo;
+    const nhi = above ? above.id : hi;
+    const stuck = nlo === lo && nhi === hi; // no progress (unreadable rounds)
+    lo = nlo; hi = nhi;
+    if (lo >= hi || stuck) break;
   }
-  const r = await pub.readContract({ address: feed, abi: FEED, functionName: 'getRoundData', args: [(phase << 64n) | lo] }).catch(() => null);
-  return r ? Number(r[1]) / 1e8 : null;
+  if (!best || best.id !== lo) best = (await at(lo)) || best;
+  return best ? best.v : null;
 }
 
 /** Price history from the Chainlink feed itself: `n` answers spread over the window. */
