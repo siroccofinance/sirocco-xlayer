@@ -83,7 +83,7 @@ function buildMarkets() {
 function paintMarketChanges() {
   for (const m of MARKETS) {
     const el = document.querySelector(`[data-chg="${m.id}"]`);
-    if (!el || !state.live[m.id]) continue;
+    if (!el || state.live[m.id]?.chg == null) continue;
     const c = state.live[m.id].chg;
     el.textContent = fmtPct(c);
     el.style.color = c >= 0 ? 'var(--up)' : 'var(--down)';
@@ -575,14 +575,41 @@ async function refreshUser() {
   paintWallet();
 }
 
-async function refreshMarkets() {
+// The last markets read, so a reload paints prices and changes at once and refreshes behind.
+const LIVE_CACHE = 'sirocco.live.v1';
+const LIVE_MAX_AGE = 6 * 3600_000;
+function cachedLive() {
   try {
-    state.live = await chain.readMarkets();
-  } catch { return; }
+    const c = JSON.parse(localStorage.getItem(LIVE_CACHE) || 'null');
+    return c && Date.now() - c.at < LIVE_MAX_AGE && !chain.LOCAL ? c.live : null;
+  } catch { return null; }
+}
+
+function applyLive(live) {
+  for (const m of MARKETS) {
+    const l = live[m.id]; if (!l) continue;
+    // a fast read has no change yet: keep the one we have until the full read lands
+    if (l.chg == null) l.chg = state.live[m.id]?.chg ?? null;
+  }
+  state.live = live;
   for (const m of MARKETS) {
     const l = state.live[m.id]; if (!l) continue;
-    m.price = l.price; m.chg = l.chg;
+    m.price = l.price;
+    if (l.chg != null) m.chg = l.chg;
   }
+  paintLive();
+}
+
+async function refreshMarkets() {
+  let live;
+  try {
+    live = await chain.readMarkets(applyLive);
+  } catch { return; }
+  applyLive(live);
+  if (!chain.LOCAL) { try { localStorage.setItem(LIVE_CACHE, JSON.stringify({ at: Date.now(), live })); } catch { /* private mode */ } }
+}
+
+function paintLive() {
   paintMarketChanges();
   paintStats();
   fillDetails(cur());
@@ -703,6 +730,8 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(dra
 if (chain.LOCAL) window.__sirocco = { state, chain }; // for the local end-to-end tests
 
 (async () => {
+  const cached = cachedLive();
+  if (cached) applyLive(cached);
   await chain.loadDeployment();
   if (chain.LOCAL) $('.menu__net').innerHTML = '<i></i>Local fork of X Layer';
   await refreshMarkets();
